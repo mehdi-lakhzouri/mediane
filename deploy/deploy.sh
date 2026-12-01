@@ -102,7 +102,9 @@ SET client_min_messages = warning;
 \getenv monitor_password PGMONITOR_PASSWORD
 SELECT format('CREATE ROLE mediane_monitor LOGIN PASSWORD %L', :'monitor_password')
 WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'mediane_monitor') \gexec
-SELECT format('ALTER ROLE mediane_monitor WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION CONNECTION LIMIT 3 PASSWORD %L', :'monitor_password') \gexec
+-- No SUPERUSER/REPLICATION clauses: a role created here never has them, and
+-- Supabase's non-superuser owner is not allowed to write those attributes.
+SELECT format('ALTER ROLE mediane_monitor WITH LOGIN NOCREATEDB NOCREATEROLE CONNECTION LIMIT 3 PASSWORD %L', :'monitor_password') \gexec
 GRANT pg_monitor TO mediane_monitor;
 SELECT format('GRANT CONNECT ON DATABASE %I TO mediane_monitor', current_database()) \gexec
 SQL
