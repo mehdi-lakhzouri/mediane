@@ -1,0 +1,14 @@
+# Dashboards live in Git (observability/grafana/dashboards). To change one,
+# edit it in Grafana, export the JSON and replace the file.
+apiVersion: 1
+
+providers:
+  - name: mediane
+    folder: Mediane
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 60
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: false

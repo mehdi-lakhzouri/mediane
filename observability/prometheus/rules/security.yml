@@ -1,0 +1,61 @@
+# Authentication, device signatures and authorization anomalies.
+# Counters carry no user, email, IP or serial number: investigate in Loki
+# and in the admin audit log, which keep those details under access control.
+groups:
+  - name: security
+    rules:
+      - alert: LoginFailureSpike
+        expr: sum(increase(mediane_auth_login_attempts_total{outcome="failure"}[10m])) > 20
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value | humanize }} failed sign-ins in 10 minutes"
+          description: "Possible credential stuffing. See the Cybersecurity dashboard and the admin audit log."
+
+      - alert: MfaFailureSpike
+        expr: sum(increase(mediane_auth_mfa_failures_total[10m])) > 10
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value | humanize }} failed MFA verifications in 10 minutes"
+          description: "Someone may hold valid passwords and be guessing second factors."
+
+      - alert: RefreshTokenReuseDetected
+        expr: sum(increase(mediane_auth_refresh_token_reuse_total[10m])) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "A refresh token was reused: the session was revoked"
+          description: "A stolen token is the usual cause. The audit log names the affected session."
+
+      - alert: DeviceReplayDetected
+        expr: sum(increase(mediane_device_auth_failures_total{reason="nonce_replayed"}[10m])) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "A signed device request was replayed"
+          description: "A valid signature was presented twice. Someone may be capturing cabin-unit traffic."
+
+      - alert: DeviceSignatureFailures
+        expr: sum(increase(mediane_device_auth_failures_total{reason=~"invalid_signature|unknown_device|secret_unreadable"}[10m])) > 10
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value | humanize }} device signature failures in 10 minutes"
+          description: "Forged requests or a unit with a stale secret. Breakdown by reason on the Cybersecurity dashboard."
+
+      - alert: DeviceClockDrift
+        expr: sum(increase(mediane_device_auth_failures_total{reason="stale_timestamp"}[30m])) > 5
+        labels:
+          severity: warning
+        annotations:
+          summary: "Device requests rejected for stale timestamps"
+          description: "A unit's clock may have drifted, or old requests are being replayed."
+
+      - alert: AccessDeniedSpike
+        expr: sum(increase(mediane_access_denied_total[10m])) > 30
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value | humanize }} denied access attempts in 10 minutes"
+          description: "Someone may be probing resources they do not own."

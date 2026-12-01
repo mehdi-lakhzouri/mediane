@@ -28,7 +28,8 @@ The backend is a modular NestJS application. Controllers expose transport-specif
 │   ├── apps/web/            Next.js administration console
 │   └── packages/            Shared UI, ESLint, and TypeScript packages
 ├── driver_health_app/       Flutter mobile application and delivery plan
-├── docker/                  Local PostgreSQL and Redis services
+├── docker/                  Local PostgreSQL and Redis, plus the observability overlay
+├── observability/           Prometheus, Alertmanager, Loki, Alloy and Grafana configuration
 └── design/mobile-app/       Mobile UX specifications and generated mockups
 ```
 
@@ -153,6 +154,10 @@ The current Flutter target contains the production architecture and platform fou
 | Swagger UI | `http://localhost:4000/api/docs` |
 
 Swagger is available only when `SWAGGER_ENABLED=true` outside production.
+
+The optional local observability stack adds Grafana (`http://127.0.0.1:3001`),
+Prometheus (`:9090`), Alertmanager (`:9093`) and Mailpit for alert e-mails (`:8025`).
+See [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md).
 
 ## API conventions
 
@@ -406,6 +411,10 @@ Vercel settings, server commands, data transfer, device connection and checks.
 `deploy/production.env.example` is the backend configuration template;
 `bash deploy/deploy.sh` pulls the selected images, migrates the database and starts
 the backend. There is no cloud-provider deployment workflow on this branch.
+
+Monitoring (Prometheus, Grafana, Loki, Alloy, Alertmanager) runs on the same VPS when
+`OBSERVABILITY_ENABLED=true`; nothing of it is reachable from the Internet. See
+[docs/OBSERVABILITY.md](docs/OBSERVABILITY.md).
 
 The previous all-in-one deployment is preserved in the Git branch
 `backup/azure-vunlera-2026-11-17`. That branch saves tracked configuration and code;

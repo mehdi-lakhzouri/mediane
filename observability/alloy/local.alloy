@@ -1,0 +1,147 @@
+// Local log collection: Docker containers (PostgreSQL, Redis, the stack) and
+// the applications started on the host, which write JSON lines to the
+// repository's logs/ directory when asked to (see docs/OBSERVABILITY.md):
+//   backend  LOG_FILE=../logs/api.log
+//   AI       MEDIANE_AI_LOG_FILE=../../logs/ai.log
+
+logging {
+  level  = "warn"
+  format = "logfmt"
+}
+
+// ---------------------------------------------------------------- containers
+
+discovery.docker "containers" {
+  host             = "tcp://socket-proxy:2375"
+  refresh_interval = "15s"
+}
+
+discovery.relabel "containers" {
+  targets = []
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    target_label  = "compose_project"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_log_stream"]
+    target_label  = "stream"
+  }
+}
+
+loki.source.docker "containers" {
+  host          = "tcp://socket-proxy:2375"
+  targets       = discovery.docker.containers.targets
+  relabel_rules = discovery.relabel.containers.rules
+  forward_to    = [loki.process.logs.receiver]
+}
+
+// ---------------------------------------------------------------- host apps
+
+local.file_match "apps" {
+  path_targets = [
+    { "__path__" = "/var/log/mediane/api*.log", "service" = "api" },
+    { "__path__" = "/var/log/mediane/ai*.log", "service" = "ai" },
+  ]
+  sync_period = "10s"
+}
+
+loki.source.file "apps" {
+  targets    = local.file_match.apps.targets
+  forward_to = [loki.process.logs.receiver]
+
+  file_watch {
+    min_poll_frequency = "1s"
+    max_poll_frequency = "5s"
+  }
+}
+
+// ---------------------------------------------------------------- parsing
+
+loki.process "logs" {
+  stage.label_drop {
+    values = ["filename"]
+  }
+
+  // NestJS API: pino JSON, numeric levels.
+  stage.match {
+    selector = "{service=\"api\"}"
+
+    stage.json {
+      expressions = {
+        level      = "level",
+        request_id = "req.id",
+        url        = "req.url",
+        status     = "res.statusCode",
+      }
+    }
+    stage.drop {
+      source              = "url,status"
+      separator           = ";"
+      expression          = "^/api/v1/health;200$"
+      drop_counter_reason = "health_check"
+    }
+    stage.template {
+      source   = "level"
+      template = "{{ if eq .Value \"10\" }}trace{{ else if eq .Value \"20\" }}debug{{ else if eq .Value \"30\" }}info{{ else if eq .Value \"40\" }}warn{{ else if eq .Value \"50\" }}error{{ else if eq .Value \"60\" }}fatal{{ else }}{{ .Value }}{{ end }}"
+    }
+    stage.labels {
+      values = { level = "" }
+    }
+    stage.structured_metadata {
+      values = { request_id = "" }
+    }
+  }
+
+  // Python AI service: JSON lines with a textual level.
+  stage.match {
+    selector = "{service=\"ai\"}"
+
+    stage.json {
+      expressions = { level = "level", model = "model" }
+    }
+    stage.template {
+      source   = "level"
+      template = "{{ ToLower .Value }}"
+    }
+    stage.labels {
+      values = { level = "" }
+    }
+  }
+
+  // PostgreSQL: "LOG:", "ERROR:", "FATAL:" prefixes.
+  stage.match {
+    selector = "{service=\"postgres\"}"
+
+    stage.regex {
+      expression = "(?P<level>DEBUG\\d?|LOG|INFO|NOTICE|WARNING|ERROR|FATAL|PANIC):"
+    }
+    stage.template {
+      source   = "level"
+      template = "{{ ToLower .Value }}"
+    }
+    stage.labels {
+      values = { level = "" }
+    }
+  }
+
+  forward_to = [loki.write.default.receiver]
+}
+
+// ---------------------------------------------------------------- output
+
+loki.write "default" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+  external_labels = { environment = "local" }
+}

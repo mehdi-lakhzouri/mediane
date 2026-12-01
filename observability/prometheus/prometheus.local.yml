@@ -1,0 +1,70 @@
+# Local stack (docker/compose.observability.yaml). The applications run on the
+# host (npm/pnpm/python), so they are scraped through host.docker.internal.
+# Job names match prometheus.prod.yml: the dashboards work in both.
+global:
+  scrape_interval: 15s
+  scrape_timeout: 10s
+  evaluation_interval: 15s
+  external_labels:
+    environment: local
+
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  # --- the stack itself ----------------------------------------------------
+  - job_name: prometheus
+    static_configs: [{ targets: ["localhost:9090"] }]
+  - job_name: alertmanager
+    static_configs: [{ targets: ["alertmanager:9093"] }]
+  - job_name: loki
+    static_configs: [{ targets: ["loki:3100"] }]
+  - job_name: alloy
+    static_configs: [{ targets: ["alloy:12345"] }]
+  - job_name: grafana
+    static_configs: [{ targets: ["grafana:3000"] }]
+
+  # --- infrastructure ------------------------------------------------------
+  - job_name: node
+    static_configs: [{ targets: ["node-exporter:9100"], labels: { instance: local-docker-vm } }]
+  - job_name: postgres
+    static_configs: [{ targets: ["postgres-exporter:9187"], labels: { instance: postgres } }]
+  - job_name: redis
+    static_configs: [{ targets: ["redis-exporter:9121"], labels: { instance: redis } }]
+
+  # --- applications on the host -------------------------------------------
+  # NestJS: dedicated metrics listener (METRICS_PORT), never the public API port.
+  - job_name: api
+    static_configs: [{ targets: ["host.docker.internal:9464"], labels: { instance: api-local } }]
+  # Next.js: only answers when METRICS_ENABLED=1 (never set on Vercel).
+  - job_name: web
+    metrics_path: /api/internal/metrics
+    static_configs: [{ targets: ["host.docker.internal:3000"], labels: { instance: web-local } }]
+  # Python AI dashboard (AI module/dashboard_ai_models, python run.py).
+  - job_name: ai
+    static_configs: [{ targets: ["host.docker.internal:8000"], labels: { instance: ai-local } }]
+
+  # --- synthetic probes ----------------------------------------------------
+  - job_name: blackbox
+    static_configs: [{ targets: ["blackbox-exporter:9115"] }]
+  - job_name: probes
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets: ["http://host.docker.internal:3000/"]
+        labels: { probe: web }
+      - targets: ["http://host.docker.internal:4000/api/v1/health"]
+        labels: { probe: api }
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115

@@ -1,0 +1,39 @@
+# Python AI pipeline (job="ai"). Inactive in production until the service is deployed there.
+groups:
+  - name: ai
+    rules:
+      - alert: AiWorkerDown
+        expr: mediane_ai_worker_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "AI worker for the {{ $labels.model }} model is down"
+          description: "Detections for this model stop until the worker restarts."
+
+      - alert: AiInferenceErrors
+        expr: sum by (model) (increase(mediane_ai_inference_errors_total[10m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.model }} inference errors in the last 10 minutes"
+          description: "{{ $value | humanize }} failed inferences. Check the AI service logs."
+
+      - alert: AiInferenceSlow
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le, model) (rate(mediane_ai_inference_duration_seconds_bucket[5m]))) > 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.model }} inference p95 above 1 s"
+          description: "The pipeline may fall behind the real-time sensor stream."
+
+      - alert: AiModelIntegrityFailure
+        expr: sum by (model) (increase(mediane_ai_integrity_failures_total[1h])) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "Model file {{ $labels.model }} failed its SHA-256 check"
+          description: "The file does not match models/manifest.json. It was not loaded."

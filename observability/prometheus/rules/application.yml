@@ -1,0 +1,53 @@
+# NestJS API health as seen from its own metrics. Shared by local and prod.
+groups:
+  - name: api
+    rules:
+      - record: mediane:http_requests:rate5m
+        expr: sum by (route, method, channel) (rate(mediane_http_requests_total[5m]))
+
+      - record: mediane:http_server_errors:ratio5m
+        expr: |
+          sum(rate(mediane_http_requests_total{status=~"5.."}[5m]))
+            / clamp_min(sum(rate(mediane_http_requests_total[5m])), 1e-9)
+
+      - record: mediane:http_request_duration_seconds:p95_5m
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(mediane_http_request_duration_seconds_bucket{route!="unmatched"}[5m])))
+
+      - alert: ApiHighServerErrorRate
+        expr: |
+          mediane:http_server_errors:ratio5m > 0.05
+          and sum(rate(mediane_http_requests_total[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "More than 5% of API requests fail with a 5xx"
+          description: "Current ratio: {{ $value | humanizePercentage }}. Filter Loki on {service=\"api\"} |= \"error\"."
+
+      - alert: ApiSlowResponses
+        expr: mediane:http_request_duration_seconds:p95_5m > 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "API p95 latency above 1 s"
+          description: "p95 is {{ $value | humanizeDuration }} over the last 5 minutes."
+
+      - alert: ApiEventLoopBlocked
+        expr: nodejs_eventloop_lag_p99_seconds{job="api"} > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "API event loop lag above 500 ms (p99)"
+          description: "Synchronous work is blocking every request."
+
+      - alert: ApiRateLimitingSpike
+        expr: sum(increase(mediane_http_errors_total{status="429"}[10m])) > 100
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 100 requests rate-limited in 10 minutes"
+          description: "Possible brute force or a misbehaving client. Check the Cybersecurity dashboard."

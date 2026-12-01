@@ -1,0 +1,47 @@
+# Emergency path: received events, the dispatch outbox and notifications.
+# A failure here means someone may not be told that a driver needs help.
+groups:
+  - name: emergency
+    rules:
+      - alert: EmergencyNotificationFailed
+        expr: sum by (channel, kind) (increase(mediane_emergency_notifications_total{status="FAILED"}[15m])) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.kind }} notification failed on channel {{ $labels.channel }}"
+          description: "The incident timeline in the admin console shows which recipient was not reached."
+
+      - alert: EmergencyDispatchFailing
+        expr: sum(increase(mediane_emergency_dispatch_total{outcome="failed"}[15m])) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "An emergency dispatch crashed and will be retried"
+          description: "The safety worker logs the incident id (Loki: {service=\"api\"} |= \"dispatch failed\")."
+
+      - alert: EmergencyOutboxStuck
+        expr: max(mediane_emergency_outbox_oldest_pending_seconds) > 120
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "An emergency alert has waited more than 2 minutes to be sent"
+          description: "Is SAFETY_WORKER_ENABLED true on exactly one active server?"
+
+      - alert: EmergencyDeliverySlow
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(mediane_emergency_alert_delay_seconds_bucket[30m]))) > 60
+        labels:
+          severity: warning
+        annotations:
+          summary: "Alerts take more than 60 s (p95) from escalation to delivery"
+          description: "Check the SMS and e-mail providers on the Emergency dashboard."
+
+      - alert: MedicalEventsRejected
+        expr: sum(increase(mediane_medical_events_rejected_total[15m])) > 5
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value | humanize }} medical events rejected in 15 minutes"
+          description: "Breakdown by reason on the Emergency dashboard: contract mismatch, clock, or unpaired unit."

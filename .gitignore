@@ -69,3 +69,11 @@ Thumbs.db
 # Local design explorations and marketing-video source/assets are not shipped
 /design/
 /marketing/
+
+# Observability: JSON logs written by locally started apps (collected by Alloy)
+/logs/*
+!/logs/.gitkeep
+# Probe targets generated on the VPS by deploy/deploy.sh
+/deploy/monitoring-targets/
+# Docker secret files written on the VPS by deploy/deploy.sh
+/deploy/secrets/
