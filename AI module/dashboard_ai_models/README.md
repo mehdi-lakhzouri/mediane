@@ -115,6 +115,14 @@ Network failures retain queued events for retries. A changed pairing blocks send
 until the operator reconfigures the connection; data is never silently reassigned.
 The Python dashboard still supports local-only playback when no connection is configured.
 
+### Metrics and logs
+
+`GET http://127.0.0.1:8000/metrics` serves Prometheus metrics: inference and model
+load times, predictions, detections, score distribution, errors, worker availability,
+CPU and memory per worker, model versions and failed integrity checks. Set
+`MEDIANE_AI_LOG_FILE=../../logs/ai.log` to also write JSON logs that the local Loki
+collects. See [the observability guide](../../docs/OBSERVABILITY.md).
+
 ## 4. Check that every scenario works
 
 ```bash

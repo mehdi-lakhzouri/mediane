@@ -9,7 +9,11 @@ and handles the calls one after the other, in the order they were sent.
 """
 import asyncio
 import os
+import time
 from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
+
+from . import observability
 
 MODELS = ("Cardiac", "Seizure", "Stroke")
 
@@ -24,15 +28,19 @@ def _init(kind):
     warnings.filterwarnings("ignore")
     global _kind
     _kind = kind
-    _reset()
+    # The models are loaded by the first call (_warm_up), not here: an error
+    # raised in an initializer only breaks the pool, and its cause (such as a
+    # failed integrity check) would never reach the server process.
 
 
 def _reset():
-    """New detector = empty memory, at the start of each scenario."""
+    """New detector = empty memory, at the start of each scenario.
+    Returns the seconds spent loading and verifying the model files."""
     global _detector
     from pipeline.detectors import DETECTORS
+    t0 = time.perf_counter()
     _detector = DETECTORS[_kind]()
-    return True
+    return time.perf_counter() - t0
 
 
 def _step(*args):
@@ -40,33 +48,65 @@ def _step(*args):
 
 
 def _warm_up():
-    """The first MFCC call compiles code (several seconds): done at start-up, not during the demo."""
+    """Loads the models, then makes the first MFCC call, which compiles code
+    (several seconds): done at start-up, not during the demo."""
     import numpy as np
+    load_s = _reset()
     if _kind == "Stroke":
         from pipeline import stroke_features as stf
         stf.f_mfcc(0.1 * np.random.default_rng(0).standard_normal(16000), 16000)
     d = _detector
     files = [d.file] + ([d.type_file] if hasattr(d, "type_file") else [])
-    return {"model": _kind, "files": files, "rule": d.rule, "threshold": d.thr}
+    return {"model": _kind, "files": files, "rule": d.rule, "threshold": d.thr,
+            "pid": os.getpid(), "load_s": load_s}
 
 
 # ---- in the server process
 class ModelWorker:
     def __init__(self, kind):
         self.kind = kind
+        self.pid = None
+        self.broken = False
         self.pool = ProcessPoolExecutor(max_workers=1, initializer=_init, initargs=(kind,))
 
     async def _call(self, fn, *args):
-        return await asyncio.get_running_loop().run_in_executor(self.pool, fn, *args)
+        try:
+            return await asyncio.get_running_loop().run_in_executor(self.pool, fn, *args)
+        except BrokenProcessPool:
+            self.broken = True
+            raise
 
     async def step(self, *args):
-        return await self._call(_step, *args)
+        try:
+            result = await self._call(_step, *args)
+        except Exception as error:
+            observability.record_error(self.kind, error)
+            raise
+        # Compute time reported by the worker, without the time spent queued.
+        seconds = sum(v for v in result.get("ms", {}).values() if v is not None) / 1000
+        observability.record_step(self.kind, result, seconds)
+        return result
 
     async def reset(self):
-        return await self._call(_reset)
+        try:
+            load_s = await self._call(_reset)
+        except Exception as error:
+            observability.record_load_failure(self.kind, error)
+            self.broken = True
+            raise
+        observability.record_load(self.kind, load_s)
+        return load_s
 
     async def warm_up(self):
-        return await self._call(_warm_up)
+        try:
+            info = await self._call(_warm_up)
+        except Exception as error:
+            observability.record_load_failure(self.kind, error)
+            self.broken = True
+            raise
+        self.pid = info["pid"]
+        observability.record_load(self.kind, info["load_s"])
+        return info
 
     def close(self):
         self.pool.shutdown(wait=False, cancel_futures=True)
@@ -75,5 +115,12 @@ class ModelWorker:
 async def start_workers():
     """Starts the 3 helper processes, loads the models, returns (workers, model info)."""
     workers = {k: ModelWorker(k) for k in MODELS}
+    observability.WORKERS.track(workers)
     infos = await asyncio.gather(*(w.warm_up() for w in workers.values()))
-    return workers, list(infos)
+    from pipeline.detectors import MODELS_DIR
+    manifest = os.path.join(MODELS_DIR, "manifest.json")
+    for info in infos:
+        observability.record_model_files(info["model"], info["files"], manifest)
+        observability.log.info("model loaded", extra={"model": info["model"]})
+    # The page only needs the model description, not process details.
+    return workers, [{k: v for k, v in i.items() if k not in ("pid", "load_s")} for i in infos]

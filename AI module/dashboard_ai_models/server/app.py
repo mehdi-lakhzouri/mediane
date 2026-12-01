@@ -10,13 +10,14 @@ from contextlib import asynccontextmanager
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from gateway.dashboard import DashboardGateway, load_config
 from gateway.replay import verified_manifest
 from pipeline.scenarios import ROOT, build_scenarios
 from .car_loop import CarLoop, clean
+from . import observability
 from .model_workers import start_workers
 
 STATIC = os.path.join(ROOT, "static")
@@ -38,6 +39,7 @@ async def broadcast(msg):
 @asynccontextmanager
 async def lifespan(app):
     # Validate exported artifacts before model workers unpickle them.
+    observability.configure_logging()
     manifest = verified_manifest()
     config = load_config()
     print("Loading the data of every scenario ...")
@@ -69,6 +71,14 @@ async def lifespan(app):
 
 app = FastAPI(lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics():
+    """Prometheus scrape endpoint. The server listens on 127.0.0.1 only (run.py);
+    a deployed service must keep this port on an internal network."""
+    return Response(observability.metrics_payload(),
+                    media_type="text/plain; version=0.0.4; charset=utf-8")
 
 
 @app.get("/")
