@@ -23,6 +23,7 @@ import {
 } from './domain/safety.repository';
 import { EmailFamilyChannel } from './infrastructure/email-family.channel';
 import { LoggingContactChannel } from './infrastructure/logging-contact.channel';
+import { OutboxMetricsCollector } from './infrastructure/outbox-metrics.collector';
 import { PrismaIncidentRepository } from './infrastructure/prisma-incident.repository';
 import { PrismaMedicalEventRepository } from './infrastructure/prisma-medical-event.repository';
 import { PrismaSafetyDirectory } from './infrastructure/prisma-safety.directory';
@@ -61,6 +62,7 @@ import { SafetyController } from './presentation/safety.controller';
     SafetyQueryService,
     EscalationService,
     EmergencyDispatcher,
+    OutboxMetricsCollector,
     SafetyRetentionService,
     SafetyWorker,
     { provide: SafetyScheduler, useExisting: SafetyWorker },

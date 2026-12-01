@@ -5,6 +5,7 @@ import { databaseConfig } from './database.config';
 import { mailConfig } from './mail.config';
 import { mfaConfig } from './mfa.config';
 import { mobileConfig } from './mobile.config';
+import { observabilityConfig } from './observability.config';
 import { safetyConfig } from './safety.config';
 import { smsConfig } from './sms.config';
 import { storageConfig } from './storage.config';
@@ -19,6 +20,7 @@ export * from './env.validation';
 export * from './mail.config';
 export * from './mfa.config';
 export * from './mobile.config';
+export * from './observability.config';
 export * from './safety.config';
 export * from './sms.config';
 export * from './storage.config';
@@ -32,6 +34,7 @@ export const allConfigs = [
   mailConfig,
   mfaConfig,
   mobileConfig,
+  observabilityConfig,
   safetyConfig,
   smsConfig,
   storageConfig,

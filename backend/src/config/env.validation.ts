@@ -411,6 +411,37 @@ export class EnvironmentVariables {
   @IsInt()
   @Min(1)
   THROTTLE_DEFAULT_LIMIT = 100;
+
+  /**
+   * Prometheus metrics, served by a separate listener (never the API port).
+   * In a container, set METRICS_HOST=0.0.0.0 and keep the port unpublished:
+   * only the internal monitoring network may reach it.
+   */
+  @Transform(toBool)
+  @IsBoolean()
+  METRICS_ENABLED = true;
+
+  @IsString()
+  @Matches(/^[0-9a-fA-F.:]+$|^localhost$/, {
+    message: 'METRICS_HOST must be an IP address or localhost',
+  })
+  METRICS_HOST = '127.0.0.1';
+
+  @Transform(toInt)
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  METRICS_PORT = 9464;
+
+  /**
+   * Development only: also write JSON logs to this file, for the local
+   * observability stack (Alloy tails ../logs). Ignored in production, where
+   * the container's stdout is collected.
+   */
+  @Transform(blankToUndefined)
+  @IsOptional()
+  @IsString()
+  LOG_FILE?: string;
 }
 
 function crossFieldErrors(env: EnvironmentVariables): string[] {
@@ -452,6 +483,10 @@ function crossFieldErrors(env: EnvironmentVariables): string[] {
     errors.push(
       'WEB_SESSION_IDLE_TTL_SECONDS must be <= REFRESH_SESSION_ABSOLUTE_TTL_SECONDS',
     );
+  }
+  if (env.METRICS_ENABLED && env.METRICS_PORT === env.PORT) {
+    // The API port is public behind the proxy; metrics must never share it.
+    errors.push('METRICS_PORT must differ from PORT');
   }
   if (env.TEXTBEE_DEVICE_ID && !env.TEXTBEE_API_KEY) {
     errors.push('TEXTBEE_DEVICE_ID needs TEXTBEE_API_KEY');

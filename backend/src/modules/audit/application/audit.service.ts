@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { AppMetrics } from '../../../infrastructure/observability/app-metrics';
+import { AuditAction } from '../domain/audit-action';
 import type { AuditEntry } from '../domain/audit-entry';
 import {
   AuditListFilter,
@@ -15,10 +17,13 @@ import { sanitizeAuditMetadata } from '../domain/sanitize-metadata';
  */
 @Injectable()
 export class AuditService {
-  constructor(private readonly repository: AuditLogRepository) {}
+  constructor(
+    private readonly repository: AuditLogRepository,
+    private readonly metrics: AppMetrics,
+  ) {}
 
-  record(entry: AuditEntry): Promise<void> {
-    return this.repository.append({
+  async record(entry: AuditEntry): Promise<void> {
+    await this.repository.append({
       action: entry.action,
       outcome: entry.outcome ?? 'SUCCESS',
       actorType: entry.actor.type,
@@ -30,6 +35,38 @@ export class AuditService {
       userAgent: entry.client?.userAgent ?? null,
       metadata: sanitizeAuditMetadata(entry.metadata),
     });
+    this.countSecurityEvent(entry);
+  }
+
+  /**
+   * Security counters come from the audit trail, the one place every
+   * sign-in, MFA check and token reuse already passes through. Only bounded
+   * values from the metadata are used as labels.
+   */
+  private countSecurityEvent(entry: AuditEntry): void {
+    const metadata = entry.metadata ?? {};
+    switch (entry.action) {
+      case AuditAction.LOGIN_SUCCEEDED:
+        this.metrics.loginAttempts.inc({
+          outcome: 'success',
+          reason: 'none',
+          channel: labelOf(metadata.channel),
+        });
+        break;
+      case AuditAction.LOGIN_FAILED:
+        this.metrics.loginAttempts.inc({
+          outcome: 'failure',
+          reason: labelOf(metadata.reason),
+          channel: 'unknown',
+        });
+        break;
+      case AuditAction.MFA_VERIFICATION_FAILED:
+        this.metrics.mfaFailures.inc({ purpose: labelOf(metadata.purpose) });
+        break;
+      case AuditAction.REFRESH_TOKEN_REUSE_DETECTED:
+        this.metrics.refreshTokenReuse.inc();
+        break;
+    }
   }
 
   list(
@@ -41,4 +78,11 @@ export class AuditService {
   stats(): Promise<AuditStatsRecord> {
     return this.repository.stats(new Date());
   }
+}
+
+/** Enum-like metadata values only (e.g. "INVALID_PASSWORD", "WEB"). */
+function labelOf(value: unknown): string {
+  return typeof value === 'string' && /^[A-Z_]{1,40}$/.test(value)
+    ? value.toLowerCase()
+    : 'unknown';
 }

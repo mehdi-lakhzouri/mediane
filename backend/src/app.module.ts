@@ -12,6 +12,7 @@ import {
   type ThrottleConfig,
 } from './config';
 import { LoggingModule } from './infrastructure/logging/logging.module';
+import { ObservabilityModule } from './infrastructure/observability/observability.module';
 import { PrismaModule } from './infrastructure/prisma/prisma.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { AuditModule } from './modules/audit/audit.module';
@@ -43,6 +44,7 @@ import { UsersModule } from './modules/users/users.module';
       load: allConfigs,
     }),
     LoggingModule,
+    ObservabilityModule,
     ThrottlerModule.forRootAsync({
       inject: [throttleConfig.KEY],
       useFactory: (throttle: ThrottleConfig) => ({

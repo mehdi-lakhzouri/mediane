@@ -1,4 +1,5 @@
 import type { SafetyConfig } from '../../../config';
+import { AppMetrics } from '../../../infrastructure/observability/app-metrics';
 import { type DeviceCredentials, DeviceStatus } from '../domain/device';
 import { DeviceAuthenticationError } from '../domain/device.errors';
 import type { DeviceRepository } from '../domain/device.repository';
@@ -68,6 +69,12 @@ describe('DeviceAuthenticator', () => {
   let stored: DeviceCredentials | null;
   let seen: Set<string>;
   let authenticator: DeviceAuthenticator;
+  let metrics: AppMetrics;
+
+  async function failures(reason: string): Promise<number> {
+    const metric = await metrics.deviceAuthFailures.get();
+    return metric.values.find((v) => v.labels.reason === reason)?.value ?? 0;
+  }
 
   beforeEach(() => {
     stored = credentials();
@@ -81,7 +88,13 @@ describe('DeviceAuthenticator', () => {
         return Promise.resolve(true);
       },
     } as unknown as DeviceRepository;
-    authenticator = new DeviceAuthenticator(repository, cipher, config);
+    metrics = new AppMetrics();
+    authenticator = new DeviceAuthenticator(
+      repository,
+      cipher,
+      config,
+      metrics,
+    );
   });
 
   it('identifies a correctly signed request', async () => {
@@ -92,11 +105,12 @@ describe('DeviceAuthenticator', () => {
     });
   });
 
-  it('rejects a replayed nonce', async () => {
+  it('rejects a replayed nonce and counts it as a replay', async () => {
     await authenticator.authenticate(signed(), now);
     await expect(authenticator.authenticate(signed(), now)).rejects.toThrow(
       DeviceAuthenticationError,
     );
+    expect(await failures('nonce_replayed')).toBe(1);
   });
 
   it('does not burn the nonce of a forged request', async () => {
@@ -109,14 +123,37 @@ describe('DeviceAuthenticator', () => {
   });
 
   it.each([
-    ['a stale timestamp', { timestamp: String(now.getTime() / 1000 - 301) }],
-    ['a short nonce', { nonce: 'short' }],
-    ['an unknown serial', { serial: 'CG-UNKNOWN' }],
-    ['a wrong key', { key: Buffer.alloc(32, 6) }],
-  ])('rejects %s', async (_case, overrides) => {
+    [
+      'a stale timestamp',
+      { timestamp: String(now.getTime() / 1000 - 301) },
+      'stale_timestamp',
+    ],
+    ['a short nonce', { nonce: 'short' }, 'malformed'],
+    ['an unknown serial', { serial: 'CG-UNKNOWN' }, 'unknown_device'],
+    ['a wrong key', { key: Buffer.alloc(32, 6) }, 'invalid_signature'],
+  ])('rejects %s and counts why', async (_case, overrides, reason) => {
     await expect(
       authenticator.authenticate(signed(overrides), now),
     ).rejects.toThrow(DeviceAuthenticationError);
+    expect(await failures(reason)).toBe(1);
+  });
+
+  it('gives callers the same error whatever the reason', async () => {
+    const errors = await Promise.all(
+      [
+        signed({ nonce: 'short' }),
+        signed({ serial: 'CG-UNKNOWN' }),
+        signed({ key: Buffer.alloc(32, 6) }),
+      ].map((request) =>
+        authenticator.authenticate(request, now).catch((e: unknown) => e),
+      ),
+    );
+    for (const error of errors) {
+      expect(error).toBeInstanceOf(DeviceAuthenticationError);
+      expect((error as DeviceAuthenticationError).code).toBe(
+        'DEVICE_AUTH_FAILED',
+      );
+    }
   });
 
   it('rejects a body changed after signing', async () => {

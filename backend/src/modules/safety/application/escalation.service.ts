@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { UnitOfWork } from '../../../common/application/unit-of-work';
 import { NotificationsService } from '../../notifications/application/notifications.service';
 import { safetyConfig, type SafetyConfig } from '../../../config';
+import { AppMetrics } from '../../../infrastructure/observability/app-metrics';
 import { AuditService } from '../../audit/application/audit.service';
 import { IncidentStatus, IncidentTimelineKind } from '../domain/incident';
 import { IncidentActorChannel } from '../domain/safety';
@@ -27,6 +28,7 @@ export class EscalationService {
     private readonly audit: AuditService,
     private readonly inbox: NotificationsService,
     @Inject(safetyConfig.KEY) private readonly config: SafetyConfig,
+    private readonly metrics: AppMetrics,
   ) {}
 
   /** One full pass: escalate overdue answers, deliver, close stale incidents. */
@@ -68,8 +70,16 @@ export class EscalationService {
     for (const claim of claims) {
       try {
         await this.dispatcher.deliver(claim, now);
+        this.metrics.emergencyDispatch.inc({
+          kind: claim.kind,
+          outcome: 'completed',
+        });
       } catch (error) {
         // The lease expires and the next pass retries.
+        this.metrics.emergencyDispatch.inc({
+          kind: claim.kind,
+          outcome: 'failed',
+        });
         this.logger.error(
           `Incident ${claim.incident.id}: ${claim.kind} dispatch failed`,
           error instanceof Error ? error.stack : undefined,

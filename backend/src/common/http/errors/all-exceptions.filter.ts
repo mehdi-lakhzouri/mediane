@@ -7,6 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { AppMetrics } from '../../../infrastructure/observability/app-metrics';
 import { AppError } from '../../errors';
 import { getRequestId } from '../request-context';
 import type { ApiEnvelope, ApiErrorBody } from '../response/api-response';
@@ -45,6 +46,8 @@ function isExposableHttpError(error: unknown): error is ExposableHttpError {
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger(AllExceptionsFilter.name);
 
+  constructor(private readonly metrics: AppMetrics) {}
+
   catch(exception: unknown, host: ArgumentsHost): void {
     if (host.getType() !== 'http') throw exception;
 
@@ -54,6 +57,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const requestId = getRequestId(req);
     const { status, error } = this.toErrorResponse(exception);
 
+    if (status === 403) {
+      // Role, account state, CSRF or ownership refusals, by public error code.
+      this.metrics.accessDenied.inc({ code: error.code });
+    }
     if (status >= 500) {
       this.logger.error(
         { err: exception, requestId },

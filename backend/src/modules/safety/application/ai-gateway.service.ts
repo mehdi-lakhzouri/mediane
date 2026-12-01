@@ -8,6 +8,7 @@ import {
   DeviceNotPairedError,
 } from '../../devices/domain/device.errors';
 import { DevicesService } from '../../devices/application/devices.service';
+import { AppMetrics } from '../../../infrastructure/observability/app-metrics';
 import {
   AI_EVENT_TYPES,
   AI_MAX_LIVE_AGE_MS,
@@ -36,6 +37,7 @@ export class AiGatewayService {
     private readonly lifecycle: DevicesService,
     private readonly uow: UnitOfWork,
     private readonly ingestion: EventIngestionService,
+    private readonly metrics: AppMetrics,
   ) {}
 
   async session(id: string) {
@@ -64,41 +66,23 @@ export class AiGatewayService {
   report(id: string, dto: AiEventDto, now = new Date()) {
     return this.uow.run(async () => {
       await this.devices.lock(id);
-      const device = await this.current(id, dto.ai.associationId);
-      if (!device.pairedUserId) throw new DeviceNotPairedError();
-      const start = new Date(dto.ai.windowStartAt).getTime();
-      const end = new Date(dto.ai.windowEndAt).getTime();
-      const detected = new Date(dto.detectedAt).getTime();
-      if (
-        dto.clientEventId !== dto.ai.episodeId ||
-        AI_EVENT_TYPES[dto.ai.model] !== dto.type ||
-        AI_MODEL_HASHES[dto.ai.model] !== dto.ai.modelSha256 ||
-        !Number.isFinite(dto.confidence) ||
-        start > end ||
-        end > detected ||
-        detected - start > 600_000
-      ) {
-        throw new AiContractError(
-          'AI_CONTRACT_INVALID',
-          'The model, event type, score or input window is invalid.',
-        );
-      }
-      // Reject evidence recorded before the current pairing, including fresh replays of old queues.
-      if (device.pairedAt && start < device.pairedAt.getTime()) {
-        throw new AiContractError(
-          'AI_ASSOCIATION_EXPIRED',
-          'This detection belongs to an earlier pairing.',
-        );
-      }
-      const processingMode: AiDetection['processingMode'] =
-        dto.ai.inputKind === 'REPLAY'
-          ? 'REPLAY'
-          : now.getTime() - detected > AI_MAX_LIVE_AGE_MS
-            ? 'DELAYED'
-            : 'ACTIVE';
+      const { userId, processingMode } = await this.checkDetection(
+        id,
+        dto,
+        now,
+      ).catch((error: unknown) => {
+        // Ingestion counts its own refusals; these happen before it.
+        if (error instanceof AppError) {
+          this.metrics.medicalEventsRejected.inc({
+            reason: error.code,
+            source: MedicalEventSource.DEVICE,
+          });
+        }
+        throw error;
+      });
       const { event, incident, duplicate } = await this.ingestion.report(
         {
-          userId: device.pairedUserId,
+          userId,
           deviceId: id,
           source: MedicalEventSource.DEVICE,
           type: dto.type,
@@ -119,6 +103,50 @@ export class AiGatewayService {
         processingMode: event.detection!.processingMode,
       };
     });
+  }
+
+  /** The contract between the unit and this API, before anything is stored. */
+  private async checkDetection(
+    id: string,
+    dto: AiEventDto,
+    now: Date,
+  ): Promise<{
+    userId: string;
+    processingMode: AiDetection['processingMode'];
+  }> {
+    const device = await this.current(id, dto.ai.associationId);
+    if (!device.pairedUserId) throw new DeviceNotPairedError();
+    const start = new Date(dto.ai.windowStartAt).getTime();
+    const end = new Date(dto.ai.windowEndAt).getTime();
+    const detected = new Date(dto.detectedAt).getTime();
+    if (
+      dto.clientEventId !== dto.ai.episodeId ||
+      AI_EVENT_TYPES[dto.ai.model] !== dto.type ||
+      AI_MODEL_HASHES[dto.ai.model] !== dto.ai.modelSha256 ||
+      !Number.isFinite(dto.confidence) ||
+      start > end ||
+      end > detected ||
+      detected - start > 600_000
+    ) {
+      throw new AiContractError(
+        'AI_CONTRACT_INVALID',
+        'The model, event type, score or input window is invalid.',
+      );
+    }
+    // Reject evidence recorded before the current pairing, including fresh replays of old queues.
+    if (device.pairedAt && start < device.pairedAt.getTime()) {
+      throw new AiContractError(
+        'AI_ASSOCIATION_EXPIRED',
+        'This detection belongs to an earlier pairing.',
+      );
+    }
+    const processingMode: AiDetection['processingMode'] =
+      dto.ai.inputKind === 'REPLAY'
+        ? 'REPLAY'
+        : now.getTime() - detected > AI_MAX_LIVE_AGE_MS
+          ? 'DELAYED'
+          : 'ACTIVE';
+    return { userId: device.pairedUserId, processingMode };
   }
 
   private async current(
