@@ -18,9 +18,9 @@ COPY requirements.lock ./
 RUN python -m venv /venv && /venv/bin/pip install --require-virtualenv -r requirements.lock
 
 FROM ${PYTHON_IMAGE} AS runtime
-# LightGBM needs the OpenMP runtime.
+# LightGBM needs the OpenMP runtime (version of the pinned Debian trixie base).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends libgomp1 \
+ && apt-get install -y --no-install-recommends libgomp1=14.2.0-19 \
  && rm -rf /var/lib/apt/lists/* \
  && useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin mediane
 ENV PATH=/venv/bin:$PATH \
