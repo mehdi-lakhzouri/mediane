@@ -73,6 +73,10 @@ def _load(path):
         return joblib.load(path)
 
 
+class ModelIntegrityError(RuntimeError):
+    """The model file does not match the hash approved in models/manifest.json."""
+
+
 def load_bundle(kind):
     """Returns (bundle, file name). Stops with a clear message if the file is missing."""
     name = MODEL_FILES[kind]
@@ -84,7 +88,7 @@ def load_bundle(kind):
     expected = next(entry['sha256'] for entry in manifest['models'].values() if entry['file'] == name)
     with open(path, 'rb') as f:
         if hashlib.sha256(f.read()).hexdigest() != expected:
-            raise RuntimeError(f"Unapproved model artifact: {name}")
+            raise ModelIntegrityError(f"Unapproved model artifact: {name}")
     return _load(path), name
 
 

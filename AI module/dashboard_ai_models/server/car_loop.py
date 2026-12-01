@@ -20,6 +20,8 @@ import numpy as np
 from pipeline.engine import decide, hr_from_ppg
 from pipeline.sources import FS_ACC, FS_CARD
 
+from . import observability
+
 TICK = 0.2                      # s of data per step
 CARDIAC_EVERY = 50              # ticks (10 s)
 BLOCK = 5 * FS_ACC              # 125 accelerometer values = one seizure block
@@ -118,6 +120,7 @@ class CarLoop:
 
     async def run(self, sc, realtime=True, index=0, total=1):
         await asyncio.gather(*(w.reset() for w in self.workers.values()))
+        observability.reset_episodes()
         src = sc.make_source()
         dv = self.drive = Drive(sc)
         if not self.playlist:
