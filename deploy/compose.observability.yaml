@@ -1,0 +1,270 @@
+# Observability stack on the VPS, layered on compose.prod.yaml by deploy.sh
+# when OBSERVABILITY_ENABLED=true in deploy/.env.
+#
+# Nothing here is reachable from the Internet:
+#   - "monitoring" is an internal network (no route out). The API exposes its
+#     metrics on :9464 there; Caddy never proxies that port.
+#   - Grafana publishes 127.0.0.1:3101 only: open it through an SSH tunnel
+#       ssh -N -L 3101:127.0.0.1:3101 ubuntu@<vps>   then http://127.0.0.1:3101
+#   - node-exporter runs in the host network namespace (true host network
+#     statistics) and listens on the "hostmetrics" bridge gateway only, which
+#     UFW must allow from that bridge (docs/OBSERVABILITY.md).
+#   - Alloy reads containers through a read-only Docker API proxy.
+#
+# Images are pinned to an exact version and digest; update both together.
+# Memory limits cap the stack at ~2.2 GB on the 4 GB VPS (typically ~900 MB in use).
+
+x-hardened: &hardened
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  logging:
+    driver: local
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  # --- existing services join the monitoring network -------------------------
+  api:
+    environment:
+      METRICS_ENABLED: "true"
+      METRICS_HOST: 0.0.0.0
+      METRICS_PORT: "9464"
+    networks: [monitoring]
+
+  caddy:
+    networks: [monitoring]
+
+  # --- collection ---------------------------------------------------------------
+  socket-proxy:
+    <<: *hardened
+    image: wollomatic/socket-proxy:1.14.0@sha256:fead157c4de4092461267092be49c993c2e6dd296a54c89ed04b8c870016b045
+    user: "65534:${DOCKER_SOCKET_GID:-988}"
+    read_only: true
+    mem_limit: 32m
+    command:
+      - -loglevel=warn
+      - -listenip=0.0.0.0
+      - -allowfrom=alloy
+      - -allowGET=(/v1\.[0-9]{1,2})?/(_ping|version|info|events|networks|containers/json|containers/[a-zA-Z0-9_.-]+/(json|logs))
+      - -allowHEAD=(/v1\.[0-9]{1,2})?/_ping
+      - -allowhealthcheck
+      - -watchdoginterval=300
+      - -stoponwatchdog
+      - -shutdowngracetime=5
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [monitoring]
+    healthcheck:
+      test: ["CMD", "./healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  alloy:
+    <<: *hardened
+    image: grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
+    # The image's own unprivileged user (owns /var/lib/alloy), plus the
+    # host's systemd-journal group to read the journal files.
+    user: "473:473"
+    group_add: ["${SYSTEMD_JOURNAL_GID:-999}"]
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 256m
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - --disable-reporting
+      - /etc/alloy/config.alloy
+    volumes:
+      - ../observability/alloy/prod.alloy:/etc/alloy/config.alloy:ro
+      - /var/log/journal:/var/log/journal:ro
+      - /run/log/journal:/run/log/journal:ro
+      - /etc/machine-id:/etc/machine-id:ro
+      - alloy-data:/var/lib/alloy
+    networks: [monitoring]
+    depends_on: [loki, socket-proxy]
+
+  node-exporter:
+    <<: *hardened
+    image: prom/node-exporter:v1.13.1@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
+    read_only: true
+    mem_limit: 64m
+    network_mode: host
+    pid: host
+    command:
+      - --web.listen-address=172.30.92.1:9100
+      - --path.rootfs=/host
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker/.+|var/lib/containerd/.+)($|/)
+    volumes:
+      - /:/host:ro,rslave
+    # The hostmetrics bridge (and its gateway address) must exist first.
+    depends_on: [prometheus]
+
+  postgres-exporter:
+    <<: *hardened
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1@sha256:a88794758ad461c75f3825b51cde4bde730bdff04b3b24d00efe14217e41f615
+    read_only: true
+    mem_limit: 64m
+    environment:
+      # Bundled container by default; Supabase sets both in .env (pooler host,
+      # sslmode=verify-full with the pinned CA, user mediane_monitor.<project>).
+      DATA_SOURCE_URI: ${POSTGRES_EXPORTER_URI:-postgres:5432/cabinguard?sslmode=disable}
+      # Read-only pg_monitor role created by deploy.sh, never the owner role.
+      DATA_SOURCE_USER: ${POSTGRES_MONITOR_USER:-mediane_monitor}
+      DATA_SOURCE_PASS_FILE: /run/secrets/postgres_monitor_password
+    secrets: [postgres_monitor_password]
+    volumes:
+      - ./supabase-ca.crt:/etc/ssl/supabase/ca.crt:ro
+    # data: the bundled container. observability-egress: Supabase over TLS.
+    networks: [data, monitoring, observability-egress]
+    depends_on:
+      postgres: { condition: service_healthy, required: false }
+
+  blackbox-exporter:
+    <<: *hardened
+    image: prom/blackbox-exporter:v0.29.1@sha256:ea1c7aa3ef3f307cd03e85f34abb604478ccb90b567fc690da0cd9776da76b13
+    read_only: true
+    mem_limit: 64m
+    command: ["--config.file=/etc/blackbox/blackbox.yml"]
+    volumes:
+      - ../observability/blackbox/blackbox.yml:/etc/blackbox/blackbox.yml:ro
+    # Probes the public URLs (Vercel, the API through Caddy): needs egress.
+    networks: [monitoring, observability-egress]
+
+  # --- storage and alerting -----------------------------------------------------
+  prometheus:
+    <<: *hardened
+    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    read_only: true
+    mem_limit: 512m
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=5GB
+    volumes:
+      - ../observability/prometheus/prometheus.prod.yml:/etc/prometheus/prometheus.yml:ro
+      - ../observability/prometheus/rules:/etc/prometheus/rules:ro
+      # Probe targets written by deploy.sh from FRONTEND_URL and API_PUBLIC_URL.
+      - ./monitoring-targets:/etc/prometheus/targets:ro
+      - prometheus-data:/prometheus
+    networks: [monitoring, hostmetrics]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/-/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  alertmanager:
+    <<: *hardened
+    image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 64m
+    entrypoint: ["/bin/sh", "/etc/alertmanager/render-and-run.sh"]
+    environment:
+      ENVIRONMENT: production
+      # The API's SMTP account sends the alerts too.
+      ALERT_SMTP_SMARTHOST: ${MAIL_HOST:?}:${MAIL_PORT:-587}
+      ALERT_SMTP_FROM: ${MAIL_FROM:?}
+      ALERT_SMTP_USER: ${MAIL_USER:?}
+      ALERT_SMTP_REQUIRE_TLS: "true"
+      ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:?ALERT_EMAIL_TO must be set in deploy/.env}
+    secrets: [alertmanager_smtp_password]
+    volumes:
+      - ../observability/alertmanager:/etc/alertmanager:ro
+      - alertmanager-data:/alertmanager
+    # SMTP needs egress; the internal network carries Prometheus and Grafana.
+    networks: [monitoring, observability-egress]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9093/-/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  loki:
+    <<: *hardened
+    image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 384m
+    command: ["-config.file=/etc/loki/loki.yml"]
+    volumes:
+      - ../observability/loki/loki.yml:/etc/loki/loki.yml:ro
+      - loki-data:/loki
+    networks: [monitoring]
+
+  grafana:
+    <<: *hardened
+    image: grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
+    read_only: true
+    tmpfs: [/tmp]
+    # Grafana 13 uses ~250 MB of anonymous memory plus page cache; 256m got it
+    # OOM-killed while loading dashboards. 768m leaves room for query bursts.
+    mem_limit: 768m
+    # Loopback only: reach it through an SSH tunnel on the SAME local port
+    # (ssh -L 3101:127.0.0.1:3101). The browser must load Grafana from exactly
+    # GF_SERVER_ROOT_URL: panel plugins are fetched from that origin. 3101
+    # keeps clear of the local stack's Grafana (3001) and Next.js (3000).
+    ports:
+      - "127.0.0.1:3101:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_password
+      GF_SERVER_ROOT_URL: http://127.0.0.1:3101
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_AUTH_DISABLE_LOGIN_FORM: "false"
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_SECURITY_COOKIE_SAMESITE: strict
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/infrastructure.json
+      GF_LOG_LEVEL: warn
+    secrets: [grafana_admin_password]
+    volumes:
+      - ../observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    # Publishing a port needs a non-internal network.
+    networks: [monitoring, observability-egress]
+    depends_on: [prometheus, loki, alertmanager]
+
+secrets:
+  # Written from deploy/.env by deploy.sh into deploy/secrets/ (directory mode
+  # 700, never in Git). File secrets work with read-only containers; secrets
+  # sourced from environment variables do not.
+  alertmanager_smtp_password:
+    file: ./secrets/alertmanager_smtp_password
+  grafana_admin_password:
+    file: ./secrets/grafana_admin_password
+  postgres_monitor_password:
+    file: ./secrets/postgres_monitor_password
+
+volumes:
+  prometheus-data:
+  alertmanager-data:
+  loki-data:
+  alloy-data:
+  grafana-data:
+
+networks:
+  monitoring:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.name: br-mediane-mon
+  # Only Prometheus joins it; node-exporter listens on its gateway address.
+  hostmetrics:
+    driver_opts:
+      com.docker.network.bridge.name: br-mediane-host
+    ipam:
+      config:
+        - subnet: 172.30.92.0/28
+          gateway: 172.30.92.1
+  observability-egress:
+    driver_opts:
+      com.docker.network.bridge.name: br-mediane-egr

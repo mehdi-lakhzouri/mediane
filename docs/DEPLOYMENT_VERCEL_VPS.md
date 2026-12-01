@@ -91,6 +91,27 @@ current one-hop setting groups browser rate limits by the proxy address; review
 trusted proxy ranges before trying to recover the original browser IP. Do not
 blindly trust every forwarded address or increase the hop count for direct device traffic.
 
+## 3b. Database: Supabase (current) or the bundled container
+
+Production uses **Supabase** (`DATABASE_MODE=external`). The bundled PostgreSQL
+container stays defined behind the `local-db` profile (`DATABASE_MODE=container`)
+and its volume is kept as a rollback copy.
+
+- Connect through the **session pooler** (`aws-1-eu-west-1.pooler.supabase.com:5432`,
+  user `postgres.<project-ref>`). The direct host `db.<project-ref>.supabase.co` is
+  IPv6-only and the VPS has no IPv6. Do not use the transaction pooler (6543) for
+  this API: it relies on session features (row locks held across statements).
+- TLS is verified: `sslmode=verify-full&sslrootcert=/etc/ssl/supabase/ca.crt`, where
+  `deploy/supabase-ca.crt` is Supabase's root CA ("Supabase Root 2021 CA", SHA-256
+  `80:70:25:AD:…:CA:FA`), mounted read-only into the API, migrate and exporter.
+- `deploy.sh` applies Prisma migrations to Supabase and creates the read-only
+  `mediane_monitor` role there; postgres-exporter connects as
+  `mediane_monitor.<project-ref>` (`POSTGRES_EXPORTER_URI`, `POSTGRES_MONITOR_USER`).
+- Moving data between the two (maintenance window): stop the API, copy the `public`
+  schema data with `pg_dump --data-only --schema=public --exclude-table=_prisma_migrations`
+  from the source and `psql --single-transaction` into a target migrated to the same
+  version, compare row counts, switch `DATABASE_URL` and `DATABASE_MODE`, run `deploy.sh`.
+
 ## 4. Publish and start the backend
 
 In GitHub Actions, let the **Containers** workflow finish on `main`. It publishes

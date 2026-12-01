@@ -2,9 +2,10 @@
 # Run deploy/deploy.sh from a checkout with deploy/.env configured (mode 600).
 # Image references are configured in .env; prefer immutable sha-* tags or digests.
 #
-# Only Caddy publishes ports. PostgreSQL sits on an internal network with no
-# route out; the API reaches it there and reaches the Internet (SMTP) through
-# the edge network.
+# Only Caddy publishes ports. The database is either Supabase (DATABASE_MODE=
+# external: the API reaches it over TLS through the edge network) or the
+# bundled PostgreSQL container (DATABASE_MODE=container, profile "local-db"),
+# which sits on an internal network with no route out.
 
 name: cabinguard
 
@@ -15,6 +16,10 @@ x-hardened: &hardened
   logging:
     driver: local
     options: { max-size: "10m", max-file: "3" }
+
+# Supabase's root CA (Supabase Root 2021 CA). DATABASE_URL points sslrootcert
+# here with sslmode=verify-full: the server certificate and host name are checked.
+x-supabase-ca: &supabase-ca ./supabase-ca.crt:/etc/ssl/supabase/ca.crt:ro
 
 services:
   caddy:
@@ -34,8 +39,11 @@ services:
     depends_on:
       api: { condition: service_healthy }
 
+  # Bundled database, only with DATABASE_MODE=container. Its volume is kept
+  # when the stack runs on Supabase, as a rollback copy.
   postgres:
     image: postgres:18.6@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336
+    profiles: [local-db]
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
     shm_size: 128mb
@@ -60,9 +68,11 @@ services:
     image: ${MIGRATE_IMAGE:?}
     restart: "no"
     env_file: .env
-    networks: [data]
+    volumes:
+      - *supabase-ca
+    networks: [edge, data]
     depends_on:
-      postgres: { condition: service_healthy }
+      postgres: { condition: service_healthy, required: false }
     profiles: [migrate] # run on purpose by deploy.sh, before the API
 
   api:
@@ -75,9 +85,10 @@ services:
     tmpfs: [/tmp]
     volumes:
       - uploads:/data/uploads
+      - *supabase-ca
     networks: [edge, data]
     depends_on:
-      postgres: { condition: service_healthy }
+      postgres: { condition: service_healthy, required: false }
 
 volumes:
   postgres-data:
