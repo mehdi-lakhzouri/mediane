@@ -114,8 +114,7 @@ class _ActivateAccountScreenState extends ConsumerState<ActivateAccountScreen> {
               key: ActivateAccountScreen.linkFieldKey,
               label: 'Invitation link',
               controller: _link,
-              hintText:
-                  'https://mediane.example.com/mobile/accept-invitation#token=…',
+              hintText: 'https://mediane.example.com/mobile/accept-invitation#token=…',
               prefixIcon: Icons.link_rounded,
               keyboardType: TextInputType.url,
               textInputAction: TextInputAction.done,
