@@ -28,6 +28,7 @@ jobs:
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
       mobile: ${{ steps.filter.outputs.mobile }}
+      observability: ${{ steps.filter.outputs.observability }}
     # Pull requests only: the filter reads the PR's files through the API. On
     # main every job runs anyway, and comparing pushes would need git fetch
     # credentials that checkout deliberately does not persist.
@@ -56,6 +57,11 @@ jobs:
             mobile:
               - *ci
               - 'driver_health_app/**'
+            observability:
+              - *ci
+              - 'observability/**'
+              - 'deploy/**'
+              - 'docker/**'
 
   backend:
     name: Backend (lint, types, tests, build)
@@ -285,13 +291,73 @@ jobs:
             frontend/apps/web/test-results/
           retention-days: 14
 
+  observability:
+    name: Observability configuration
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.observability == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      # The same pinned images as the stacks: the checks match what runs.
+      PROMETHEUS_IMAGE: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+      ALERTMANAGER_IMAGE: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+      LOKI_IMAGE: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
+      ALLOY_IMAGE: grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prometheus configuration and alert rules
+        run: |
+          for file in prometheus.local.yml prometheus.prod.yml; do
+            docker run --rm --entrypoint promtool \
+              -v "$PWD/observability/prometheus:/etc/prometheus:ro" \
+              "$PROMETHEUS_IMAGE" check config --syntax-only "/etc/prometheus/$file"
+          done
+          docker run --rm --entrypoint sh \
+            -v "$PWD/observability/prometheus:/etc/prometheus:ro" \
+            "$PROMETHEUS_IMAGE" -c 'promtool check rules /etc/prometheus/rules/*.yml'
+      - name: Alertmanager configuration (rendered)
+        run: |
+          docker run --rm --entrypoint /bin/sh \
+            -e ENVIRONMENT=ci -e ALERT_SMTP_SMARTHOST=smtp.example.com:587 \
+            -e ALERT_SMTP_FROM=ci@example.com -e ALERT_SMTP_USER=ci@example.com \
+            -e ALERT_SMTP_REQUIRE_TLS=true -e ALERT_EMAIL_TO=ops@example.com \
+            -v "$PWD/observability/alertmanager:/etc/alertmanager:ro" \
+            "$ALERTMANAGER_IMAGE" /etc/alertmanager/render-and-run.sh --check
+      - name: Loki configuration
+        run: |
+          docker run --rm -v "$PWD/observability/loki:/etc/loki:ro" \
+            "$LOKI_IMAGE" -config.file=/etc/loki/loki.yml -verify-config
+      - name: Alloy pipelines
+        run: |
+          for file in local.alloy prod.alloy; do
+            docker run --rm --entrypoint /bin/alloy \
+              -v "$PWD/observability/alloy:/etc/alloy:ro" \
+              "$ALLOY_IMAGE" validate "/etc/alloy/$file"
+          done
+      - name: Grafana dashboards are valid JSON
+        run: |
+          for file in observability/grafana/dashboards/*.json; do
+            jq -e '.uid and .panels' "$file" > /dev/null
+          done
+      - name: Compose files
+        run: |
+          cp docker/.env.example docker/.env
+          docker compose -f docker/compose.yaml -f docker/compose.observability.yaml config --quiet
+          cp deploy/production.env.example deploy/.env
+          docker compose --project-directory deploy -f deploy/compose.prod.yaml \
+            -f deploy/compose.observability.yaml --env-file deploy/.env config --quiet
+
   ci-success:
     name: CI success
     # The single check to mark as required: green only when every job that ran passed.
     if: always()
     # `changes` included: if it fails, every other job is skipped, and a run
     # made only of skipped jobs must not count as green.
-    needs: [changes, backend, frontend, mobile, e2e-playwright]
+    needs: [changes, backend, frontend, mobile, e2e-playwright, observability]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

@@ -1,0 +1,157 @@
+// Production log collection: every container on the VPS (through the
+// read-only Docker socket proxy) and the host's systemd journal, sent to Loki.
+// Request bodies, headers and tokens never reach these logs: the API's pino
+// serializers drop them before writing (src/infrastructure/logging).
+
+logging {
+  level  = "warn"
+  format = "logfmt"
+}
+
+// ---------------------------------------------------------------- containers
+
+discovery.docker "containers" {
+  host             = "tcp://socket-proxy:2375"
+  refresh_interval = "15s"
+}
+
+discovery.relabel "containers" {
+  targets = []
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    target_label  = "compose_project"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_log_stream"]
+    target_label  = "stream"
+  }
+}
+
+loki.source.docker "containers" {
+  host          = "tcp://socket-proxy:2375"
+  targets       = discovery.docker.containers.targets
+  relabel_rules = discovery.relabel.containers.rules
+  forward_to    = [loki.process.containers.receiver]
+}
+
+loki.process "containers" {
+  // NestJS API: pino JSON, numeric levels.
+  stage.match {
+    selector = "{service=\"api\"}"
+
+    stage.json {
+      expressions = {
+        level      = "level",
+        request_id = "req.id",
+        url        = "req.url",
+        status     = "res.statusCode",
+      }
+    }
+    // Successful health checks (Docker healthcheck, probes) are pure noise.
+    stage.drop {
+      source              = "url,status"
+      separator           = ";"
+      expression          = "^/api/v1/health;200$"
+      drop_counter_reason = "health_check"
+    }
+    stage.template {
+      source   = "level"
+      template = "{{ if eq .Value \"10\" }}trace{{ else if eq .Value \"20\" }}debug{{ else if eq .Value \"30\" }}info{{ else if eq .Value \"40\" }}warn{{ else if eq .Value \"50\" }}error{{ else if eq .Value \"60\" }}fatal{{ else }}{{ .Value }}{{ end }}"
+    }
+    stage.labels {
+      values = { level = "" }
+    }
+    // High-cardinality: structured metadata, not a label.
+    stage.structured_metadata {
+      values = { request_id = "" }
+    }
+  }
+
+  // Python AI service: JSON lines with a textual level.
+  stage.match {
+    selector = "{service=\"ai\"}"
+
+    stage.json {
+      expressions = { level = "level", model = "model" }
+    }
+    stage.labels {
+      values = { level = "" }
+    }
+  }
+
+  // Caddy: JSON access and error logs.
+  stage.match {
+    selector = "{service=\"caddy\"}"
+
+    stage.json {
+      expressions = { level = "level", status = "status" }
+    }
+    stage.labels {
+      values = { level = "" }
+    }
+  }
+
+  // PostgreSQL: "LOG:", "ERROR:", "FATAL:" prefixes.
+  stage.match {
+    selector = "{service=\"postgres\"}"
+
+    stage.regex {
+      expression = "(?P<level>DEBUG\\d?|LOG|INFO|NOTICE|WARNING|ERROR|FATAL|PANIC):"
+    }
+    stage.template {
+      source   = "level"
+      template = "{{ ToLower .Value }}"
+    }
+    stage.labels {
+      values = { level = "" }
+    }
+  }
+
+  forward_to = [loki.write.default.receiver]
+}
+
+// ---------------------------------------------------------------- host
+
+loki.relabel "journal" {
+  forward_to = []
+
+  rule {
+    source_labels = ["__journal__systemd_unit"]
+    target_label  = "unit"
+  }
+  rule {
+    source_labels = ["__journal_priority_keyword"]
+    target_label  = "level"
+  }
+  rule {
+    source_labels = ["__journal_syslog_identifier"]
+    target_label  = "syslog_identifier"
+  }
+}
+
+loki.source.journal "host" {
+  path          = "/var/log/journal"
+  max_age       = "12h"
+  relabel_rules = loki.relabel.journal.rules
+  labels        = { job = "systemd-journal", service = "host" }
+  forward_to    = [loki.write.default.receiver]
+}
+
+// ---------------------------------------------------------------- output
+
+loki.write "default" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+  external_labels = { environment = "production" }
+}
