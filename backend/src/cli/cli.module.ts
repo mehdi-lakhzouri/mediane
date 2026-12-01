@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { allConfigs, validateEnv } from '../config';
+import { MetricsModule } from '../infrastructure/observability/metrics.module';
 import { PrismaModule } from '../infrastructure/prisma/prisma.module';
 import { DevicesModule } from '../modules/devices/devices.module';
 import { UsersModule } from '../modules/users/users.module';
@@ -19,6 +20,8 @@ import { SimulateDeviceCommand } from './commands/simulate-device.command';
       load: allConfigs,
     }),
     PrismaModule,
+    // Services record metrics; the CLI keeps them in memory only (no listener).
+    MetricsModule,
     UsersModule,
     DevicesModule,
   ],
