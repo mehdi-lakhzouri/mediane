@@ -2,6 +2,13 @@
 # and plain HTTP is redirected to HTTPS. Security headers come from the
 # applications themselves (helmet in the API, next.config.js in the web app).
 
+{
+	# Per-host request counts and latencies for Prometheus (served on :2020 below).
+	metrics {
+		per_host
+	}
+}
+
 (common) {
 	encode zstd gzip
 	header -Server
@@ -16,5 +23,15 @@
 	request_body {
 		max_size 10MB
 	}
+	# Metrics are never public: the API serves them on a separate internal
+	# port that is not proxied. Refuse the path here as well.
+	@metrics path /metrics /metrics/*
+	respond @metrics 404
 	reverse_proxy api:4000
+}
+
+# Prometheus scrapes this from the internal monitoring network. Only 80 and
+# 443 are published (compose.prod.yaml), so it is unreachable from outside.
+http://:2020 {
+	metrics /metrics
 }

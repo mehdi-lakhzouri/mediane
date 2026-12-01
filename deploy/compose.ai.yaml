@@ -1,0 +1,27 @@
+# Python AI service (research dashboard + 4 model workers) on the VPS, layered
+# by deploy.sh when AI_ENABLED=true (requires the observability overlay).
+#
+# Not reachable from the Internet: the dashboard is published on the VPS
+# loopback only (ssh -N -L 8100:127.0.0.1:8100 <user>@<vps>, then
+# http://127.0.0.1:8100). Prometheus scrapes /metrics over "monitoring".
+# The image holds no dataset (scenarios use simulated signals) and no
+# gateway configuration (playback is never sent to the API).
+
+services:
+  ai:
+    image: ${AI_IMAGE:?AI_IMAGE must be set in deploy/.env}
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+    # 4 Python processes (server + Cardiac, Seizure, Stroke): ~470 MB measured.
+    mem_limit: 1280m
+    ports:
+      - "127.0.0.1:8100:8000"
+    # monitoring: scraped by Prometheus. observability-egress: needed to publish
+    # the loopback port (internal networks cannot publish).
+    networks: [monitoring, observability-egress]
+    logging:
+      driver: local
+      options: { max-size: "10m", max-file: "3" }
