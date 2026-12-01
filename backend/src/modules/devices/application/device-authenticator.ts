@@ -1,5 +1,9 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { safetyConfig, type SafetyConfig } from '../../../config';
+import {
+  AppMetrics,
+  type DeviceAuthFailureReason,
+} from '../../../infrastructure/observability/app-metrics';
 import { type AuthenticatedDevice, DeviceStatus } from '../domain/device';
 import { DeviceAuthenticationError } from '../domain/device.errors';
 import { DeviceRepository } from '../domain/device.repository';
@@ -23,8 +27,9 @@ export interface IncomingDeviceRequest {
 /**
  * Verifies a signed device request: known active unit, fresh timestamp,
  * valid HMAC, nonce never seen before. Every failure looks the same to the
- * caller. The nonce is consumed only after the signature checks out, so
- * forged requests cannot burn a legitimate unit's nonces.
+ * caller (the reason is only counted in metrics). The nonce is consumed only
+ * after the signature checks out, so forged requests cannot burn a legitimate
+ * unit's nonces.
  */
 @Injectable()
 export class DeviceAuthenticator {
@@ -34,6 +39,7 @@ export class DeviceAuthenticator {
     private readonly devices: DeviceRepository,
     private readonly cipher: DeviceSecretCipher,
     @Inject(safetyConfig.KEY) private readonly config: SafetyConfig,
+    private readonly metrics: AppMetrics,
   ) {}
 
   async authenticate(
@@ -50,15 +56,17 @@ export class DeviceAuthenticator {
       !timestamp ||
       !nonce ||
       !signature ||
-      !NONCE_PATTERN.test(nonce) ||
-      !isFreshTimestamp(timestamp, now, this.config.signatureWindowSeconds)
+      !NONCE_PATTERN.test(nonce)
     ) {
-      throw new DeviceAuthenticationError();
+      throw this.failure('malformed');
+    }
+    if (!isFreshTimestamp(timestamp, now, this.config.signatureWindowSeconds)) {
+      throw this.failure('stale_timestamp');
     }
 
     const device = await this.devices.findCredentials(serial);
     if (!device || device.status !== DeviceStatus.ACTIVE) {
-      throw new DeviceAuthenticationError();
+      throw this.failure('unknown_device');
     }
 
     let secret: Buffer;
@@ -67,7 +75,7 @@ export class DeviceAuthenticator {
     } catch {
       // Key rotation mistake or tampering: never leak which.
       this.logger.error(`Device secret could not be decrypted (${device.id})`);
-      throw new DeviceAuthenticationError();
+      throw this.failure('secret_unreadable');
     }
 
     const valid = isValidSignature(
@@ -81,13 +89,14 @@ export class DeviceAuthenticator {
       },
       signature,
     );
-    if (!valid) throw new DeviceAuthenticationError();
+    if (!valid) throw this.failure('invalid_signature');
 
     const expiresAt = new Date(
       now.getTime() + this.config.signatureWindowSeconds * 2 * 1000,
     );
     if (!(await this.devices.consumeNonce(device.id, nonce, expiresAt))) {
-      throw new DeviceAuthenticationError();
+      // A valid signature seen before: the request was captured and replayed.
+      throw this.failure('nonce_replayed');
     }
 
     return {
@@ -95,5 +104,10 @@ export class DeviceAuthenticator {
       serialNumber: device.serialNumber,
       pairedUserId: device.pairedUserId,
     };
+  }
+
+  private failure(reason: DeviceAuthFailureReason): DeviceAuthenticationError {
+    this.metrics.deviceAuthFailures.inc({ reason });
+    return new DeviceAuthenticationError();
   }
 }

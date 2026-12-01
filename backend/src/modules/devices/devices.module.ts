@@ -6,6 +6,7 @@ import { DeviceHealthMonitor } from './application/device-health.monitor';
 import { DeviceAuthenticator } from './application/device-authenticator';
 import { DevicesService } from './application/devices.service';
 import { DeviceRepository } from './domain/device.repository';
+import { DeviceMetricsCollector } from './infrastructure/device-metrics.collector';
 import { DeviceSecretCipher } from './infrastructure/device-secret.cipher';
 import { PrismaDeviceRepository } from './infrastructure/prisma-device.repository';
 import { AdminDevicesController } from './presentation/admin-devices.controller';
@@ -25,6 +26,7 @@ import { DeviceController } from './presentation/device.controller';
     DeviceAuthGuard,
     DeviceHealthMonitor,
     DeviceSecretCipher,
+    DeviceMetricsCollector,
     { provide: DeviceRepository, useClass: PrismaDeviceRepository },
   ],
   exports: [

@@ -4,6 +4,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/bootstrap/configure-app';
+import { AppMetrics } from '../src/infrastructure/observability/app-metrics';
 
 /**
  * HTTP contract tests: envelope, CSRF, guards, validation.
@@ -47,6 +48,23 @@ describe('HTTP contract (e2e)', () => {
     expect(res.get('X-Request-Id')).toBe(
       (res.body as { meta: { requestId: string } }).meta.requestId,
     );
+  });
+
+  it('never serves Prometheus metrics on the public API port', async () => {
+    await request(server).get('/metrics').expect(404);
+    await request(server).get('/api/v1/metrics').expect(404);
+  });
+
+  it('labels HTTP metrics with the route template, not the concrete path', async () => {
+    await request(server)
+      .get('/api/v1/admin/devices/0192a5c4-0000-7000-8000-0000000000aa')
+      .expect(401);
+
+    const text = await app.get(AppMetrics).registry.metrics();
+    expect(text).toMatch(
+      /mediane_http_requests_total\{method="GET",route="\/api\/v1\/admin\/devices\/:[a-zA-Z]+",status="401",channel="web"\} \d+/,
+    );
+    expect(text).not.toContain('0192a5c4-0000-7000-8000-0000000000aa');
   });
 
   it('exposes the public mobile bootstrap contract', async () => {

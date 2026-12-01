@@ -19,6 +19,7 @@ import {
 import { MedicalEventSeverity, MedicalEventType } from '../domain/safety';
 import type { IncidentRepository } from '../domain/safety.repository';
 import type { NotificationsService } from '../../notifications/application/notifications.service';
+import { AppMetrics } from '../../../infrastructure/observability/app-metrics';
 import { EmergencyDispatcher } from './emergency-dispatcher';
 
 const incident: IncidentRecord = {
@@ -92,6 +93,7 @@ describe('EmergencyDispatcher', () => {
   let inbox: { notify: jest.Mock };
   let timeline: TimelineEntry[];
   let timelineUnavailable: boolean;
+  let metrics: AppMetrics;
 
   beforeEach(() => {
     stored = [];
@@ -128,12 +130,14 @@ describe('EmergencyDispatcher', () => {
       recipientsFor: () => Promise.resolve(recipients),
     } as unknown as SafetyDirectory;
     inbox = { notify: jest.fn().mockResolvedValue(1) };
+    metrics = new AppMetrics();
     dispatcher = new EmergencyDispatcher(
       incidents,
       directory,
       contacts,
       family,
       inbox as unknown as NotificationsService,
+      metrics,
     );
   });
 
@@ -169,6 +173,34 @@ describe('EmergencyDispatcher', () => {
     ]);
     expect(stored[0].error).toBe('DELIVERY_ERROR');
     expect(completed).toEqual(['ALERT']);
+  });
+
+  it('counts each delivery attempt by status, without personal labels', async () => {
+    contacts.failPriority = 1;
+    await dispatcher.deliver({ incident, kind: 'ALERT' });
+
+    const { values } = await metrics.emergencyNotifications.get();
+    const count = (recipient: string, status: string) =>
+      values.find(
+        (v) => v.labels.recipient === recipient && v.labels.status === status,
+      )?.value ?? 0;
+    expect(count('EMERGENCY_CONTACT', 'FAILED')).toBe(1);
+    expect(count('EMERGENCY_CONTACT', 'SENT')).toBe(1);
+    expect(count('FAMILY_MEMBER', 'SENT')).toBe(2);
+    for (const { labels } of values) {
+      expect(Object.keys(labels).sort()).toEqual([
+        'channel',
+        'kind',
+        'recipient',
+        'status',
+      ]);
+    }
+    const delay = await metrics.emergencyAlertDelay.get();
+    expect(
+      delay.values.find(
+        (v) => v.metricName?.endsWith('_count') && v.labels.kind === 'ALERT',
+      )?.value,
+    ).toBe(1);
   });
 
   it('sends the all-clear only to people the alert reached, without location', async () => {

@@ -4,6 +4,8 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import helmet, { type HelmetOptions } from 'helmet';
 import { Logger } from 'nestjs-pino';
+import { AppMetrics } from '../infrastructure/observability/app-metrics';
+import { httpMetricsMiddleware } from '../infrastructure/observability/http-metrics.middleware';
 import { REQUEST_ID_HEADER } from '../common/http/request-context';
 import {
   API_BASE_PATH,
@@ -64,6 +66,8 @@ export function configureApp(app: NestExpressApplication): void {
   const config = app.get<AppConfig>(appConfig.KEY);
 
   app.useLogger(app.get(Logger));
+  // First middleware: the measured duration covers everything below it.
+  app.use(httpMetricsMiddleware(app.get(AppMetrics)));
 
   // Correct req.ip behind reverse proxies (rate limiting, audit). 0 = no proxy.
   app.set('trust proxy', config.trustProxy);

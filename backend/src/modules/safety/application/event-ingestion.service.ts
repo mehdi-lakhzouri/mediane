@@ -3,7 +3,9 @@ import { createHash } from 'node:crypto';
 import type { AiDetection } from '../domain/ai-detection';
 import type { ClientContext } from '../../../common/application/client-context';
 import { UnitOfWork } from '../../../common/application/unit-of-work';
+import { AppError } from '../../../common/errors';
 import { safetyConfig, type SafetyConfig } from '../../../config';
+import { AppMetrics } from '../../../infrastructure/observability/app-metrics';
 import { AuditService } from '../../audit/application/audit.service';
 import type { AuditEntry } from '../../audit/domain/audit-entry';
 import {
@@ -68,6 +70,7 @@ export class EventIngestionService {
     private readonly audit: AuditService,
     private readonly scheduler: SafetyScheduler,
     @Inject(safetyConfig.KEY) private readonly config: SafetyConfig,
+    private readonly metrics: AppMetrics,
   ) {}
 
   async report(
@@ -75,6 +78,49 @@ export class EventIngestionService {
     client?: ClientContext,
     now: Date = new Date(),
   ): Promise<IngestionResult> {
+    try {
+      const { opened, ...result } = await this.ingest(reported, client, now);
+      this.countIngested(reported, result, opened === true);
+      return result;
+    } catch (error) {
+      if (error instanceof AppError) {
+        this.metrics.medicalEventsRejected.inc({
+          reason: error.code,
+          source: reported.source,
+        });
+      }
+      throw error;
+    }
+  }
+
+  /** Counted after the transaction committed, so rollbacks are not counted. */
+  private countIngested(
+    reported: ReportedEvent,
+    result: IngestionResult,
+    opened: boolean,
+  ): void {
+    if (result.duplicate) {
+      this.metrics.medicalEventsDuplicate.inc({ source: reported.source });
+      return;
+    }
+    this.metrics.medicalEventsReceived.inc({
+      type: reported.type,
+      source: reported.source,
+      mode: reported.detection?.processingMode ?? 'none',
+    });
+    if (opened && result.incident) {
+      this.metrics.incidentsOpened.inc({
+        type: reported.type,
+        severity: result.incident.severity,
+      });
+    }
+  }
+
+  private async ingest(
+    reported: ReportedEvent,
+    client: ClientContext | undefined,
+    now: Date,
+  ): Promise<IngestionResult & { opened?: boolean }> {
     assertPlausibleTime(reported.detectedAt, now);
 
     const known = await this.replayOf(reported);
@@ -84,7 +130,7 @@ export class EventIngestionService {
       await this.incidents.lockDriver(reported.userId);
       // A concurrent request may have stored it while we waited for the lock.
       const raced = await this.replayOf(reported);
-      if (raced) return { ...raced, escalatedNow: false };
+      if (raced) return { ...raced, escalatedNow: false, opened: false };
       return this.record(reported, client, now);
     });
 
@@ -93,6 +139,7 @@ export class EventIngestionService {
       event: result.event,
       incident: result.incident,
       duplicate: result.duplicate,
+      opened: result.opened,
     };
   }
 
@@ -100,11 +147,12 @@ export class EventIngestionService {
     reported: ReportedEvent,
     client: ClientContext | undefined,
     now: Date,
-  ): Promise<IngestionResult & { escalatedNow: boolean }> {
+  ): Promise<IngestionResult & { escalatedNow: boolean; opened: boolean }> {
     const severity = SeverityPolicy.severityOf(reported.type);
     const active = await this.incidents.findActive(reported.userId);
     let incident = active;
     let escalatedNow = false;
+    let opened = false;
 
     const actionable =
       !reported.detection || reported.detection.processingMode === 'ACTIVE';
@@ -128,6 +176,7 @@ export class EventIngestionService {
     } else if (actionable && SeverityPolicy.opensIncident(severity)) {
       incident = await this.open(reported, severity, client, now);
       escalatedNow = incident.status === IncidentStatus.ESCALATED;
+      opened = true;
     }
 
     const event = await this.events.create({
@@ -146,7 +195,7 @@ export class EventIngestionService {
       vitals: reported.vitals,
       location: reported.location,
     });
-    return { event, incident, duplicate: false, escalatedNow };
+    return { event, incident, duplicate: false, escalatedNow, opened };
   }
 
   private async open(

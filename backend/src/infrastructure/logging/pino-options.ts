@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Request } from 'express';
 import type { Params } from 'nestjs-pino';
+import type { TransportMultiOptions, TransportSingleOptions } from 'pino';
 import type { AppConfig } from '../../config';
 import { SENSITIVE_KEYS } from '../../common/security/sensitive-data';
 import {
@@ -42,7 +43,35 @@ interface SerializedRes {
   statusCode?: number;
 }
 
-export function buildPinoParams(app: AppConfig): Params {
+const PRETTY = {
+  target: 'pino-pretty',
+  options: { singleLine: true, translateTime: 'SYS:HH:MM:ss.l' },
+};
+
+/**
+ * Production writes JSON to stdout (collected from the container). In
+ * development the console is pretty-printed and, when LOG_FILE is set, the
+ * same JSON lines are also appended to that file for the local Loki.
+ */
+function developmentTransport(
+  app: AppConfig,
+  logFile: string | undefined,
+): TransportSingleOptions | TransportMultiOptions | undefined {
+  if (app.isProduction) return undefined;
+  if (!logFile) return PRETTY;
+  return {
+    targets: [
+      { ...PRETTY, level: app.logLevel },
+      {
+        target: 'pino/file',
+        level: app.logLevel,
+        options: { destination: logFile, mkdir: true },
+      },
+    ],
+  };
+}
+
+export function buildPinoParams(app: AppConfig, logFile?: string): Params {
   return {
     // userId is attached after authentication via PinoLogger.assign (see JwtAuthGuard).
     assignResponse: true,
@@ -68,12 +97,7 @@ export function buildPinoParams(app: AppConfig): Params {
         res: (res: SerializedRes) => ({ statusCode: res.statusCode }),
       },
       redact: { paths: redactPaths(), censor: '[REDACTED]' },
-      transport: app.isProduction
-        ? undefined
-        : {
-            target: 'pino-pretty',
-            options: { singleLine: true, translateTime: 'SYS:HH:MM:ss.l' },
-          },
+      transport: developmentTransport(app, logFile),
     },
   };
 }

@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { AppMetrics } from '../../../infrastructure/observability/app-metrics';
 import { NotificationsService } from '../../notifications/application/notifications.service';
 import { type IncidentRecord, IncidentTimelineKind } from '../domain/incident';
 import { MedicalEventType } from '../domain/safety';
@@ -35,6 +36,7 @@ export class EmergencyDispatcher {
     private readonly contactChannel: EmergencyContactChannel,
     private readonly familyChannel: FamilyAlertChannel,
     private readonly inbox: NotificationsService,
+    private readonly metrics: AppMetrics,
   ) {}
 
   async deliver(claim: DispatchClaim, now: Date = new Date()): Promise<void> {
@@ -64,8 +66,11 @@ export class EmergencyDispatcher {
 
     const attempts: NotificationAttempt[] = [];
     for (const contact of recipients.contacts) {
-      const result = await this.attempt(() =>
-        this.contactChannel.deliver(message, contact),
+      const result = await this.attempt(
+        kind,
+        NotificationRecipientType.EMERGENCY_CONTACT,
+        this.contactChannel.channel,
+        () => this.contactChannel.deliver(message, contact),
       );
       attempts.push({
         kind,
@@ -80,8 +85,11 @@ export class EmergencyDispatcher {
       });
     }
     for (const member of recipients.family) {
-      const result = await this.attempt(() =>
-        this.familyChannel.deliver(message, member),
+      const result = await this.attempt(
+        kind,
+        NotificationRecipientType.FAMILY_MEMBER,
+        this.familyChannel.channel,
+        () => this.familyChannel.deliver(message, member),
       );
       attempts.push({
         kind,
@@ -113,6 +121,11 @@ export class EmergencyDispatcher {
     );
     await this.notifyInApp(kind, incident, everyone);
     await this.incidents.completeDispatch(incident.id, kind, now);
+    // Escalation (or resolution) to the last recipient attempted.
+    this.metrics.emergencyAlertDelay.observe(
+      { kind },
+      Math.max(0, (Date.now() - message.occurredAt.getTime()) / 1000),
+    );
     if (failed > 0) {
       this.logger.warn(
         `Incident ${incident.id}: ${failed} of ${attempts.length} ${kind} deliveries failed`,
@@ -197,12 +210,27 @@ export class EmergencyDispatcher {
   }
 
   private async attempt(
+    kind: DispatchClaim['kind'],
+    recipient: NotificationRecipientType,
+    channel: string,
     send: () => Promise<DeliveryResult>,
   ): Promise<DeliveryResult> {
+    const stopTimer = this.metrics.emergencySendDuration.startTimer({
+      channel,
+    });
+    let result: DeliveryResult;
     try {
-      return await send();
+      result = await send();
     } catch {
-      return { status: NotificationStatus.FAILED, error: 'DELIVERY_ERROR' };
+      result = { status: NotificationStatus.FAILED, error: 'DELIVERY_ERROR' };
     }
+    stopTimer();
+    this.metrics.emergencyNotifications.inc({
+      kind,
+      recipient,
+      channel,
+      status: result.status,
+    });
+    return result;
   }
 }
