@@ -33,6 +33,8 @@ services:
       API_DOMAIN: ${API_DOMAIN:?}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # A directory, not single files: deploy.sh rewrites them and reloads.
+      - ./caddy-sites:/etc/caddy/sites:ro
       - caddy-data:/data # certificates and ACME account: keep across deploys
       - caddy-config:/config
     networks: [edge]

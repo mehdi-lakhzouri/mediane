@@ -1,9 +1,14 @@
 # Python AI service (research dashboard + 4 model workers) on the VPS, layered
 # by deploy.sh when AI_ENABLED=true (requires the observability overlay).
 #
-# Not reachable from the Internet: the dashboard is published on the VPS
+# Its own page is not reachable from the Internet: it is published on the VPS
 # loopback only (ssh -N -L 8100:127.0.0.1:8100 <user>@<vps>, then
 # http://127.0.0.1:8100). Prometheus scrapes /metrics over "monitoring".
+#
+# With AI_DOMAIN set, Caddy also proxies GET /ws (and nothing else) for the
+# web dashboard's /dashboard/ai page: the service then requires the Vercel
+# origin (AI_DASHBOARD_ORIGINS) and a 60-second ticket that the API signs with
+# AI_DASHBOARD_TICKET_SECRET (server/remote_access.py).
 # The image holds no dataset (scenarios use simulated signals) and no
 # gateway configuration (playback is never sent to the API).
 
@@ -17,11 +22,16 @@ services:
     tmpfs: [/tmp]
     # 4 Python processes (server + Cardiac, Seizure, Stroke): ~470 MB measured.
     mem_limit: 1280m
+    environment:
+      # Empty: no remote viewer is accepted (the proxy gets nothing).
+      MEDIANE_AI_TICKET_SECRET: ${AI_DASHBOARD_TICKET_SECRET:-}
+      MEDIANE_AI_ALLOWED_ORIGINS: ${AI_DASHBOARD_ORIGINS:-}
     ports:
       - "127.0.0.1:8100:8000"
     # monitoring: scraped by Prometheus. observability-egress: needed to publish
-    # the loopback port (internal networks cannot publish).
-    networks: [monitoring, observability-egress]
+    # the loopback port (internal networks cannot publish). edge: Caddy proxies
+    # the live stream (AI_DOMAIN).
+    networks: [monitoring, observability-egress, edge]
     logging:
       driver: local
       options: { max-size: "10m", max-file: "3" }

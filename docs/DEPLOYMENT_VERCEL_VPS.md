@@ -19,7 +19,13 @@ Browser -> https://YOUR-PROJECT.vercel.app
            /api/v1/* -> Vercel rewrite -> https://api.197-5-133-38.sslip.io/api/v1/*
                                             Caddy -> NestJS -> PostgreSQL
 Mobile / cabin gateway -------------------------^
+
+Admin browser on /dashboard/ai -> wss://ai.197-5-133-38.sslip.io/ws
+                                  Caddy -> AI service (FastAPI, 4 models)
 ```
+
+The AI live stream is the one connection that does not go through Vercel:
+Vercel rewrites cannot carry a WebSocket. See section 5b.
 
 The browser API base is `/api/v1`, so HttpOnly session cookies stay on the Vercel
 origin. Do not configure the browser to call the unrelated VPS origin directly:
@@ -196,6 +202,53 @@ docker compose --env-file .env -f compose.prod.yaml up -d api
 Use the stable production URL, not a per-commit preview URL. Previews should use a
 separate test backend/database with their exact origin allowed there; do not
 allow every `*.vercel.app` origin against the production API.
+
+## 5b. AI live demo in the web dashboard (optional)
+
+The page `/dashboard/ai` is public (no account) and shows the AI service
+running on the VPS: scenarios, signals, features, the models' probabilities and
+the final decision. Vercel serves the page; FastAPI and the models stay on the
+VPS.
+
+How a viewer is let in:
+
+1. The page asks the API for a ticket: `POST /api/v1/ai-dashboard/ticket`
+   (no session; CSRF pair; 20 per minute per IP). The API signs
+   `v1.<payload>.<HMAC-SHA256>` with `AI_DASHBOARD_TICKET_SECRET`: subject = an
+   anonymous viewer id (`visitor-…`), valid 60 seconds, unique id.
+2. The browser opens `wss://<AI_DOMAIN>/ws` and sends the ticket as its first
+   message (never in the URL, so it is not in the proxy's access log).
+3. Caddy proxies `/ws` only (every other path is 404, including the service's
+   own page and `/metrics`) and marks the request with `X-Mediane-Edge`.
+4. The AI service checks the origin (`AI_DASHBOARD_ORIGINS`), the signature,
+   the expiry and that the ticket was not used before, then streams. At most
+   20 web viewers at once (`MEDIANE_AI_MAX_REMOTE_CLIENTS`); a viewer sends at
+   most one command per second, and each command (play, stop) is logged with
+   the viewer id. Web viewers never receive the gateway's API address, unit
+   serial or paired driver.
+
+There is one shared playback: Play and Stop apply to everyone watching. The
+service's own page stays reachable through the SSH tunnel (127.0.0.1:8100).
+
+Enable it in `deploy/.env` (needs `AI_ENABLED=true`):
+
+```dotenv
+AI_DOMAIN=ai.197-5-133-38.sslip.io
+AI_DASHBOARD_TICKET_SECRET=<openssl rand -hex 32, used nowhere else>
+AI_DASHBOARD_ORIGINS=https://YOUR-PROJECT.vercel.app
+```
+
+then run `bash deploy/deploy.sh`: it writes `deploy/caddy-sites/ai.caddy`,
+gives the secret to the API and to the AI service, and reloads Caddy (which
+obtains the certificate). On Vercel, add and redeploy:
+
+```dotenv
+NEXT_PUBLIC_AI_DASHBOARD_WS_URL=wss://ai.197-5-133-38.sslip.io/ws
+```
+
+The build adds that origin to the CSP `connect-src`. To turn the page off,
+empty `AI_DOMAIN` (the stream is no longer published) or the secret and
+origins (the page then says the demo is not enabled), and redeploy.
 
 ## 6. Point Hajer's gateway and the mobile app at the new API
 
