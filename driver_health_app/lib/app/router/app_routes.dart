@@ -44,6 +44,9 @@ abstract final class AppRoutes {
   static const unlock = '/unlock';
   static const security = '/security';
   static const securityDevices = '/security/devices';
+  static const car = '/car';
+  static const carPair = '/car/pair';
+  static const carNetwork = '/car/network';
   static const notifications = '/notifications';
   static const notificationPreferences = '/notifications/preferences';
   static const securityAuthenticator = '/security/authenticator';

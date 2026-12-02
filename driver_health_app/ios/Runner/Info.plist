@@ -39,6 +39,8 @@
 		<string>$(FLUTTER_BUILD_NUMBER)</string>
 		<key>LSRequiresIPhoneOS</key>
 		<true/>
+		<key>NSBluetoothAlwaysUsageDescription</key>
+		<string>Mediane uses Bluetooth only to pair with your car and set up its network.</string>
 		<key>NSCameraUsageDescription</key>
 		<string>Mediane uses the camera only when you take a profile photo or scan a family invitation.</string>
 		<key>NSFaceIDUsageDescription</key>
