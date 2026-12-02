@@ -65,7 +65,8 @@ class Drive:
 
 
 class CarLoop:
-    def __init__(self, scenarios, workers, send, model_info):
+    def __init__(self, scenarios, workers, send, model_info, robot=None):
+        self.robot = robot                               # link to the robot car (None in check mode)
         self.scenarios = {s.name: s for s in scenarios}
         self.order = [s.name for s in scenarios]
         self.workers, self.send, self.model_info = workers, send, model_info
@@ -192,6 +193,8 @@ class CarLoop:
             dv.log.append(change)
             dv.state = dec["state"]
             dv.timeline.append((t, dec["state"]))
+            if self.robot:
+                self.robot.on_decision(dec, t)
         ms = dict(r["ms"], sensors=sensors_ms, decision=round(1000 * (time.perf_counter() - t0), 2))
         msgs = [{"type": "model", "model": name, "t": t, "ms": ms,
                  **{k: r[k] for k in ("p", "alarm", "threshold", "rule", "status", "key", "features", "extra")}},

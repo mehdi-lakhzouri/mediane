@@ -64,6 +64,23 @@
   </div>
 </section>
 
+<!-- 7. vehicle: the robot car, linked over the USB cable -->
+<section class="vehicle panel" id="vehicle">
+  <div class="v-title"><b>Vehicle</b>
+    <label for="vPort" class="sr">Robot port</label>
+    <select id="vPort"><option value="auto">Auto-detect ESP32</option></select>
+    <span id="vLink" class="v-link">robot link off</span></div>
+  <div class="v-box"><div class="small">COMMAND SENT</div><div id="vCmd" class="v-big">&ndash;</div><div id="vCmdWhy" class="v-why"></div></div>
+  <div class="v-box"><div class="small">ROBOT STATE</div><div id="vState" class="v-big">&ndash;</div><div id="vStateWhy" class="v-why"></div></div>
+  <div class="v-box"><div class="small">SPEED / STEERING</div><div id="vMotion" class="v-mid">&ndash;</div></div>
+  <div class="v-box"><div class="small">DISTANCES front / right / rear</div><div id="vDist" class="v-mid">&ndash;</div></div>
+  <div class="v-actions">
+    <button id="vStart" disabled>Start driving</button>
+    <button id="vCancel" class="hold" disabled><span class="hold-fill"></span><span class="hold-text">False alarm (hold 2 s)</span></button>
+    <button id="vReset" disabled>Reset</button>
+  </div>
+</section>
+
 <!-- 6. pipeline strip -->
 <section class="pipeline panel" id="pipeline"></section>
 
