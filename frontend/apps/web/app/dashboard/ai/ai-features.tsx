@@ -172,7 +172,7 @@ function FeatureCard({
           </div>
           <dl className="divide-y divide-border/60">
             {result.key.map((feature) => {
-              const change = view.changes[model]?.[feature.id];
+              const change = view.changes[model]?.get(feature.id);
               const Direction =
                 (change?.direction ?? 0) > 0 ? ArrowUpRight : ArrowDownRight;
               return (
@@ -216,7 +216,7 @@ function FeatureCard({
                   </dd>
                   <dd>
                     <FeatureTrend
-                      values={view.history[model]?.[feature.id] ?? []}
+                      values={view.history[model]?.get(feature.id) ?? []}
                       model={model}
                       t={t}
                     />

@@ -189,8 +189,11 @@ export interface AiLiveView {
   faceClip: string;
   results: Partial<Record<ModelName, ModelResult>>;
   previous: Partial<Record<ModelName, Record<string, number | null>>>;
-  history: Partial<Record<ModelName, Record<string, Array<number | null>>>>;
-  changes: Partial<Record<ModelName, Record<string, FeatureChange>>>;
+  /** Keyed by feature id (from the stream): Maps, never plain objects. */
+  history: Partial<
+    Record<ModelName, ReadonlyMap<string, Array<number | null>>>
+  >;
+  changes: Partial<Record<ModelName, ReadonlyMap<string, FeatureChange>>>;
   waiting: Partial<Record<ModelName, string>>;
   decision: Decision;
   log: LogEntry[];
@@ -273,6 +276,15 @@ export function bigChange(values: ReadonlyArray<number | null>): number {
     Math.abs(d) > 0.5 * spread &&
     Math.abs(d) > 0.05 * Math.max(Math.abs(prev), Math.abs(cur));
   return big ? Math.sign(d) : 0;
+}
+
+function isModelName(value: unknown): value is ModelName {
+  return typeof value === "string" && MODELS.some((name) => name === value);
+}
+
+/** The constant from MODELS equal to `value`, so no stream text is used as a key. */
+function knownModel(value: ModelName): ModelName {
+  return MODELS.find((name) => name === value) ?? "Cardiac";
 }
 
 export class AiLiveStore {
@@ -445,6 +457,13 @@ export class AiLiveStore {
   }
 
   private handle(m: Message): void {
+    // Model names come from the stream and become object keys: only the
+    // three known models are accepted.
+    if (
+      (m.type === "job" || m.type === "waiting" || m.type === "model") &&
+      !isModelName(m.model)
+    )
+      return;
     switch (m.type) {
       case "gateway":
         return this.set({ gateway: m });
@@ -461,17 +480,21 @@ export class AiLiveStore {
         return this.onScenario(m);
       case "signal":
         return this.onSignal(m);
-      case "job":
+      case "job": {
+        const model = knownModel(m.model);
         return this.set({
           pipeline: {
             ...this.view.pipeline,
-            [m.model]: { ...this.view.pipeline[m.model], running: true },
+            [model]: { ...this.view.pipeline[model], running: true },
           },
         });
-      case "waiting":
+      }
+      case "waiting": {
+        const model = knownModel(m.model);
         return this.set({
-          waiting: { ...this.view.waiting, [m.model]: m.text },
+          waiting: { ...this.view.waiting, [model]: m.text },
         });
+      }
       case "model":
         return this.onModel(m);
       case "decision":
@@ -519,8 +542,9 @@ export class AiLiveStore {
     for (const chart of [this.ecg, this.ppg, this.acc]) chart.reset();
     this.face.reset();
     const thresholds: Partial<Record<ModelName, number>> = {};
-    for (const model of this.view.models)
-      thresholds[model.model] = model.threshold;
+    for (const info of this.view.models)
+      if (isModelName(info.model))
+        thresholds[knownModel(info.model)] = info.threshold;
     this.prob.reset(m.duration, m.event, thresholds);
     Object.assign(this.clock, {
       last: 0,
@@ -574,34 +598,34 @@ export class AiLiveStore {
   }
 
   private onModel(m: ModelResult): void {
-    const history = { ...(this.view.history[m.model] ?? {}) };
-    const changes = { ...(this.view.changes[m.model] ?? {}) };
+    const model = knownModel(m.model);
+    const history = new Map(this.view.history[model]);
+    const changes = new Map(this.view.changes[model]);
     for (const k of m.key) {
-      const values = [...(history[k.id] ?? []), k.value].slice(-60);
-      history[k.id] = values;
+      const values = [...(history.get(k.id) ?? []), k.value].slice(-60);
+      history.set(k.id, values);
       const direction = bigChange(values);
+      const before = changes.get(k.id);
       if (direction)
-        changes[k.id] = { direction, count: (changes[k.id]?.count ?? 0) + 1 };
-      else if (changes[k.id])
-        changes[k.id] = { ...changes[k.id]!, direction: 0 };
+        changes.set(k.id, { direction, count: (before?.count ?? 0) + 1 });
+      else if (before) changes.set(k.id, { ...before, direction: 0 });
     }
-    this.prob.add(m.model, m.t, m.p);
+    this.prob.add(model, m.t, m.p);
     const waiting = { ...this.view.waiting };
-    delete waiting[m.model];
+    delete waiting[model];
+    const earlier = this.view.results[model];
     this.set({
       previous: {
         ...this.view.previous,
-        ...(this.view.results[m.model]
-          ? { [m.model]: this.view.results[m.model]!.features }
-          : {}),
+        ...(earlier ? { [model]: earlier.features } : {}),
       },
-      results: { ...this.view.results, [m.model]: m },
-      history: { ...this.view.history, [m.model]: history },
-      changes: { ...this.view.changes, [m.model]: changes },
+      results: { ...this.view.results, [model]: m },
+      history: { ...this.view.history, [model]: history },
+      changes: { ...this.view.changes, [model]: changes },
       waiting,
       pipeline: {
         ...this.view.pipeline,
-        [m.model]: {
+        [model]: {
           running: false,
           done: true,
           ms: [
