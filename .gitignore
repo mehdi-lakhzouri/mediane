@@ -31,6 +31,8 @@ out/
 .env
 .env.*
 !.env.example
+# Public build-time values of the web app (no secrets, see the file)
+!frontend/apps/web/.env.production
 
 # Logs
 *.log

@@ -240,11 +240,15 @@ AI_DASHBOARD_ORIGINS=https://YOUR-PROJECT.vercel.app
 
 then run `bash deploy/deploy.sh`: it writes `deploy/caddy-sites/ai.caddy`,
 gives the secret to the API and to the AI service, and reloads Caddy (which
-obtains the certificate). On Vercel, add and redeploy:
+obtains the certificate). The web app takes the stream's address at build
+time from `frontend/apps/web/.env.production` (committed: the value is public):
 
 ```dotenv
 NEXT_PUBLIC_AI_DASHBOARD_WS_URL=wss://ai.197-5-133-38.sslip.io/ws
 ```
+
+A variable with the same name in the Vercel project overrides it; redeploy
+after changing either.
 
 The build adds that origin to the CSP `connect-src`. To turn the page off,
 empty `AI_DOMAIN` (the stream is no longer published) or the secret and
