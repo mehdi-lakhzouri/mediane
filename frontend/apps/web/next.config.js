@@ -34,6 +34,32 @@ if (proxyTarget) {
   }
 }
 
+// The AI live demo (/dashboard/ai) streams from the AI service on the VPS.
+// Vercel rewrites cannot carry a WebSocket, so the browser connects to it
+// directly: allow exactly that origin, and only over wss:// on Vercel.
+const aiWsUrl = process.env.NEXT_PUBLIC_AI_DASHBOARD_WS_URL?.trim() || "";
+let aiWsOrigin = "";
+if (aiWsUrl) {
+  const target = new URL(aiWsUrl);
+  if (
+    !["ws:", "wss:"].includes(target.protocol) ||
+    target.username ||
+    target.password ||
+    target.search ||
+    target.hash
+  ) {
+    throw new Error(
+      "NEXT_PUBLIC_AI_DASHBOARD_WS_URL must be a ws(s):// URL without credentials, query or fragment",
+    );
+  }
+  if (process.env.VERCEL && target.protocol !== "wss:") {
+    throw new Error(
+      "NEXT_PUBLIC_AI_DASHBOARD_WS_URL must use wss:// on Vercel",
+    );
+  }
+  aiWsOrigin = `${target.protocol}//${target.host}`;
+}
+
 /**
  * 'unsafe-inline' scripts: Next.js streams per-page inline scripts (RSC
  * payload) and the root layout sets the theme inline. A nonce-based policy
@@ -49,7 +75,7 @@ function securityHeaders(isDev) {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self'",
-    `connect-src 'self'${apiOrigin ? ` ${apiOrigin}` : ""}${isDev ? " ws: wss:" : ""}`,
+    `connect-src 'self'${apiOrigin ? ` ${apiOrigin}` : ""}${aiWsOrigin ? ` ${aiWsOrigin}` : ""}${isDev ? " ws: wss:" : ""}`,
     "media-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",

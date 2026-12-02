@@ -73,6 +73,9 @@ export default function DashboardLayout({
   const nav = useMessages(navMessages);
   const router = useRouter();
   const pathname = usePathname();
+  // The AI live demo is public: no session check and no console shell.
+  const publicAi =
+    pathname === "/dashboard/ai" || pathname.startsWith("/dashboard/ai/");
   const [auth, setAuth] = useState<AuthState>({ kind: "loading" });
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -85,6 +88,7 @@ export default function DashboardLayout({
   // shell for a visitor without a session (sent to sign in) or an
   // administrator who has not finished onboarding (sent to the missing step).
   useEffect(() => {
+    if (publicAi) return;
     let active = true;
     getCurrentUser()
       .then((user) => {
@@ -101,7 +105,7 @@ export default function DashboardLayout({
     return () => {
       active = false;
     };
-  }, [router]);
+  }, [router, publicAi]);
 
   useEffect(() => {
     setCollapsed(readCollapsed());
@@ -132,8 +136,9 @@ export default function DashboardLayout({
   );
 
   useEffect(() => {
-    if (auth.kind === "unauthenticated") router.replace("/sign-in");
-  }, [auth.kind, router]);
+    if (auth.kind === "unauthenticated" && !publicAi)
+      router.replace("/sign-in");
+  }, [auth.kind, router, publicAi]);
 
   useEffect(() => {
     const updateUser = (event: Event) => {
@@ -182,6 +187,18 @@ export default function DashboardLayout({
       // The selected mode remains active for this page view.
     }
   }, []);
+
+  if (publicAi) {
+    return (
+      <MotionConfig reducedMotion="user">
+        <ToastProvider>
+          <div className="cg-dash min-h-svh bg-background text-foreground">
+            {children}
+          </div>
+        </ToastProvider>
+      </MotionConfig>
+    );
+  }
 
   if (auth.kind !== "authenticated") {
     return (

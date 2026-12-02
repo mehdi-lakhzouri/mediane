@@ -118,4 +118,40 @@ const countRefreshes = () =>
   console.log("PASS  a rejected login does not trigger a refresh");
 }
 
+// --- concurrent writes on a fresh page share one CSRF fetch -----------------
+{
+  calls = [];
+  setCsrfToken(null);
+  let issued = 0;
+  let current = "";
+  const sent: string[] = [];
+
+  handler = (path) => {
+    if (path.endsWith("/auth/csrf")) {
+      // Every fetch rotates the token, as the API does.
+      issued += 1;
+      current = `csrf-${issued}`;
+      return ok({ csrfToken: current });
+    }
+    return ok({ accepted: true });
+  };
+  const stubbed = globalThis.fetch;
+  globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {
+    const token = new Headers(init?.headers).get("X-CSRF-Token");
+    if (token) sent.push(token);
+    return stubbed(input, init);
+  }) as typeof fetch;
+
+  await Promise.all([
+    api.post("/auth/activity"),
+    api.post("/ai-dashboard/ticket"),
+    api.post("/auth/activity"),
+  ]);
+  globalThis.fetch = stubbed;
+
+  assert.equal(issued, 1, `expected 1 CSRF fetch, got ${issued}`);
+  assert.deepEqual(sent, [current, current, current]);
+  console.log("PASS  three concurrent writes share a single CSRF fetch");
+}
+
 console.log("\nall client refresh checks passed");
