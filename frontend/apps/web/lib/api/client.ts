@@ -92,6 +92,7 @@ interface Attempt {
 
 let csrfToken: string | null = null;
 let refreshInFlight: Promise<boolean> | null = null;
+let csrfInFlight: Promise<string> | null = null;
 const sessionLostHandlers = new Set<() => void>();
 
 export function setCsrfToken(token: string | null): void {
@@ -108,13 +109,20 @@ export function onSessionLost(handler: () => void): () => void {
   return () => sessionLostHandlers.delete(handler);
 }
 
-export async function refreshCsrfToken(): Promise<string> {
-  const { csrfToken: token } = await send<{ csrfToken: string }>(
-    "GET",
-    "/auth/csrf",
-  );
-  csrfToken = token;
-  return token;
+/**
+ * Each GET /auth/csrf rotates the token, so concurrent requests on a fresh
+ * page share one fetch; otherwise all but the last would send a stale token.
+ */
+export function refreshCsrfToken(): Promise<string> {
+  csrfInFlight ??= send<{ csrfToken: string }>("GET", "/auth/csrf")
+    .then(({ csrfToken: token }) => {
+      csrfToken = token;
+      return token;
+    })
+    .finally(() => {
+      csrfInFlight = null;
+    });
+  return csrfInFlight;
 }
 
 /** Shared across concurrent 401s so a burst of requests triggers one refresh. */
