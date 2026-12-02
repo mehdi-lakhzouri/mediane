@@ -153,7 +153,7 @@ class _JsonFormatter(logging.Formatter):
     def format(self, record):
         entry = {"time": time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(record.created)),
                  "level": record.levelname.lower(), "logger": record.name, "msg": record.getMessage()}
-        for key in ("model", "error"):
+        for key in ("model", "error", "viewer", "cmd"):
             if hasattr(record, key):
                 entry[key] = getattr(record, key)
         return json.dumps(entry)

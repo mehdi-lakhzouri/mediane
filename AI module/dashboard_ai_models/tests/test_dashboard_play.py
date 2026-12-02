@@ -43,7 +43,10 @@ class Playback:
         await self.send({'type': 'idle'})
 
 
-class DashboardPlayTests(unittest.IsolatedAsyncioTestCase):
+class DashboardServerCase(unittest.IsolatedAsyncioTestCase):
+    """Runs server.app on a free port with mocked data, models and API."""
+    environ = {}                       # extra environment variables for the server
+
     async def asyncSetUp(self):
         self.folder = tempfile.TemporaryDirectory()
         self.api = DemoApi()
@@ -61,6 +64,7 @@ class DashboardPlayTests(unittest.IsolatedAsyncioTestCase):
             patch('gateway.dashboard.verified_manifest', return_value=manifest),
             patch('gateway.dashboard.DeviceClient', return_value=self.api),
             patch('gateway.dashboard.Outbox', return_value=self.box),
+            patch.dict('os.environ', self.environ),
         ]
         for item in self.patches:
             item.start()
@@ -86,6 +90,8 @@ class DashboardPlayTests(unittest.IsolatedAsyncioTestCase):
             item.stop()
         self.folder.cleanup()
 
+
+class DashboardPlayTests(DashboardServerCase):
     async def test_browser_play_delivers_and_reports_receipt(self):
         async with connect(f'ws://{self.address}/ws', origin=f'http://{self.address}') as ws:
             self.assertEqual(json.loads(await ws.recv())['type'], 'hello')

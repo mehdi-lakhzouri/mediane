@@ -4,6 +4,8 @@
 
 The `gateway` package now sends signed, versioned detections to the application without exposing the research dashboard. Start with [the integration review](../../docs/AI_INTEGRATION_REVIEW.md) for setup, endpoints, validation, and remaining work.
 
+The web dashboard of Mediane can show this screen too (`/dashboard/ai`, public, no sign-in): it connects to `/ws` with a 60-second ticket from the API. Set `MEDIANE_AI_TICKET_SECRET` (the API's `AI_DASHBOARD_TICKET_SECRET`) and `MEDIANE_AI_ALLOWED_ORIGINS` (the dashboard's origin, e.g. `http://localhost:3000`) to allow it; see `server/remote_access.py` and docs/DEPLOYMENT_VERCEL_VPS.md, section 5b. Without them nothing changes: only the page served here can connect.
+
 For the validated Python 3.12 environment, install `requirements.lock`. Run `python -m unittest discover -s tests -v` for the gateway checks. `python -m gateway.replay --help` describes the replay bridge; it reads its signing secret from `CABINGUARD_DEVICE_SECRET`.
 
 Replay is always recorded without actionable incidents. The synthetic fallback scenarios currently fail the prediction-quality gate; `check_scenarios.py` reports those failures and exits nonzero. Use `--smoke` only to check runtime execution, and `--json-report <path>` to save findings. These are research models, and the integration does not establish their accuracy on real drivers.
