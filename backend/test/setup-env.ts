@@ -20,4 +20,5 @@ Object.assign(process.env, {
   STORAGE_DRIVER: 'local',
   STORAGE_LOCAL_DIR: join(tmpdir(), `cabinguard-e2e-uploads-${process.pid}`),
   API_PUBLIC_URL: 'http://api.cabinguard.test',
+  AI_DASHBOARD_TICKET_SECRET: 'test-ai-dashboard-ticket-secret-of-32-chars',
 });

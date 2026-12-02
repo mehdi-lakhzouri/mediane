@@ -85,3 +85,30 @@ describe('validateEnv in production', () => {
     ).toThrow(/TEXTBEE_DEVICE_ID needs TEXTBEE_API_KEY/);
   });
 });
+
+describe('AI dashboard ticket secret', () => {
+  it('is optional: empty disables the AI live demo', () => {
+    expect(
+      validateEnv({ ...production(), AI_DASHBOARD_TICKET_SECRET: '' })
+        .AI_DASHBOARD_TICKET_SECRET,
+    ).toBeUndefined();
+  });
+
+  it('must be long and not reuse a secret the AI service must not hold', () => {
+    expect(() =>
+      validateEnv({ ...production(), AI_DASHBOARD_TICKET_SECRET: 'short' }),
+    ).toThrow(/AI_DASHBOARD_TICKET_SECRET/);
+    expect(() =>
+      validateEnv({
+        ...production(),
+        AI_DASHBOARD_TICKET_SECRET: 'a'.repeat(40),
+      }),
+    ).toThrow(/AI_DASHBOARD_TICKET_SECRET must not reuse another secret/);
+    expect(() =>
+      validateEnv({
+        ...production(),
+        AI_DASHBOARD_TICKET_SECRET: 'c'.repeat(40),
+      }),
+    ).not.toThrow();
+  });
+});

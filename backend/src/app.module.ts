@@ -15,6 +15,7 @@ import { LoggingModule } from './infrastructure/logging/logging.module';
 import { ObservabilityModule } from './infrastructure/observability/observability.module';
 import { PrismaModule } from './infrastructure/prisma/prisma.module';
 import { AdminModule } from './modules/admin/admin.module';
+import { AiDashboardModule } from './modules/ai-dashboard/ai-dashboard.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { DevicesModule } from './modules/devices/devices.module';
@@ -74,6 +75,7 @@ import { UsersModule } from './modules/users/users.module';
     DevicesModule,
     SafetyModule,
     AdminModule,
+    AiDashboardModule,
     HealthModule,
   ],
   providers: [

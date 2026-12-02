@@ -442,6 +442,17 @@ export class EnvironmentVariables {
   @IsOptional()
   @IsString()
   LOG_FILE?: string;
+
+  /**
+   * Shared with the AI service (MEDIANE_AI_TICKET_SECRET): signs the 60-second
+   * tickets that let a browser open the AI live stream from the web
+   * dashboard's public page /dashboard/ai. Empty = that page is disabled.
+   */
+  @Transform(blankToUndefined)
+  @IsOptional()
+  @IsString()
+  @MinLength(32)
+  AI_DASHBOARD_TICKET_SECRET?: string;
 }
 
 function crossFieldErrors(env: EnvironmentVariables): string[] {
@@ -483,6 +494,18 @@ function crossFieldErrors(env: EnvironmentVariables): string[] {
     errors.push(
       'WEB_SESSION_IDLE_TTL_SECONDS must be <= REFRESH_SESSION_ABSOLUTE_TTL_SECONDS',
     );
+  }
+  if (
+    env.AI_DASHBOARD_TICKET_SECRET !== undefined &&
+    [
+      env.JWT_ACCESS_SECRET,
+      env.TOKEN_HASH_SECRET,
+      env.MFA_ENCRYPTION_KEY,
+      env.DEVICE_ENCRYPTION_KEY,
+    ].includes(env.AI_DASHBOARD_TICKET_SECRET)
+  ) {
+    // It is also held by the AI service: it must open nothing else.
+    errors.push('AI_DASHBOARD_TICKET_SECRET must not reuse another secret');
   }
   if (env.METRICS_ENABLED && env.METRICS_PORT === env.PORT) {
     // The API port is public behind the proxy; metrics must never share it.

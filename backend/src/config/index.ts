@@ -1,3 +1,4 @@
+import { aiDashboardConfig } from './ai-dashboard.config';
 import { appConfig } from './app.config';
 import { authConfig } from './auth.config';
 import { cookieConfig } from './cookie.config';
@@ -11,6 +12,7 @@ import { smsConfig } from './sms.config';
 import { storageConfig } from './storage.config';
 import { throttleConfig } from './throttle.config';
 
+export * from './ai-dashboard.config';
 export * from './api.constants';
 export * from './app.config';
 export * from './auth.config';
@@ -27,6 +29,7 @@ export * from './storage.config';
 export * from './throttle.config';
 
 export const allConfigs = [
+  aiDashboardConfig,
   appConfig,
   authConfig,
   cookieConfig,

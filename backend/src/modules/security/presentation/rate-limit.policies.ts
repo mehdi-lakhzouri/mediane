@@ -34,6 +34,8 @@ export const RateLimitPolicies = {
   DEVICE: { limit: 120, ttlSeconds: 60 },
   /** Driver-side safety actions (acknowledge, SOS). Never blocks for long. */
   SAFETY_ACTION: { limit: 30, ttlSeconds: 60 },
+  /** The public AI live demo: one ticket per stream connection (reconnects included). */
+  AI_DASHBOARD_TICKET: { limit: 20, ttlSeconds: 60 },
 } as const satisfies Record<string, RateLimitPolicy>;
 
 export const RateLimit = (
