@@ -29,8 +29,11 @@ import urllib.parse
 from .client import DeviceClient
 from .dashboard import load_config
 
-# Caddy (deploy/) gets its certificates from Let's Encrypt: trust its two roots.
-DEFAULT_ROOTS = ("ISRG Root X1", "ISRG Root X2")
+# Caddy (deploy/) gets its certificates from Let's Encrypt. Every chain it
+# serves today reaches ISRG Root X1 (the newer Root YE/YR and X2 are sent
+# cross-signed by it), so X1 is required; X2 is added when this computer has it.
+DEFAULT_ROOTS = ("ISRG Root X1",)
+OPTIONAL_ROOTS = ("ISRG Root X2",)
 REPLY_TIMEOUT_S = 8
 # Must match CAR_KEY_CONTEXT in backend/src/modules/devices/domain/device-signature.ts.
 CAR_KEY_CONTEXT = b"cabinguard/car-link/v1"
@@ -58,18 +61,19 @@ def _trusted_roots():
     yield from ssl.create_default_context().get_ca_certs(binary_form=True)
 
 
-def system_roots(names):
-    """PEM of the named root certificates."""
+def system_roots(names, optional=()):
+    """PEM of the named root certificates, plus the optional ones found."""
+    wanted = tuple(names) + tuple(optional)
     found = {}
     for der in _trusted_roots():
         info = _subject_cn(der)
-        if info in names and info not in found:
+        if info in wanted and info not in found:
             found[info] = ssl.DER_cert_to_PEM_cert(der)
     missing = [n for n in names if n not in found]
     if missing:
         raise SystemExit(f"Root certificate(s) not found on this computer: {', '.join(missing)}. "
                          "Pass the server's root CA with --ca-file.")
-    return "".join(found[n] for n in names)
+    return "".join(found[n] for n in wanted if n in found)
 
 
 def _subject_cn(der):
@@ -138,7 +142,10 @@ def main(argv=None):
         config = load_config()
         if not config.get("serial") or not config.get("secret"):
             raise SystemExit("No cabin unit configured. Run python -m gateway.configure first.")
-        unit = DeviceClient(config["api"], config["serial"], config["secret"], allow_insecure=True)  # validates them
+        # Validates them. Plain HTTP only reaches the car for a development API
+        # on the local network, configured with --allow-insecure.
+        unit = DeviceClient(config["api"], config["serial"], config["secret"],
+                            allow_insecure=config.get("allowInsecure", False))
         api = config["api"].rstrip("/")
         # The firmware's "secret" field holds the car key, never the unit's own secret.
         payload = {"cloud": "set", "api": api, "serial": config["serial"], "secret": car_key(unit.secret), "ca": ""}
@@ -147,7 +154,7 @@ def main(argv=None):
                 with open(args.ca_file, encoding="ascii") as f:
                     payload["ca"] = f.read()
             else:
-                payload["ca"] = system_roots(DEFAULT_ROOTS)
+                payload["ca"] = system_roots(DEFAULT_ROOTS, OPTIONAL_ROOTS)
         else:
             print("Warning: plain HTTP. Use it only with a development API on your own network.")
 

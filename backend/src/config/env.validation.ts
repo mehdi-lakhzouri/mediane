@@ -510,6 +510,16 @@ function crossFieldErrors(env: EnvironmentVariables): string[] {
     if (!env.FRONTEND_URL.startsWith('https://')) {
       errors.push('FRONTEND_URL must be https in production');
     }
+    if (env.API_PUBLIC_URL && !env.API_PUBLIC_URL.startsWith('https://')) {
+      errors.push('API_PUBLIC_URL must be https in production');
+    }
+    // TLS ends at the reverse proxy: without trusting it, the API cannot
+    // tell that a device request came over HTTPS and refuses them all.
+    if (env.TRUST_PROXY < 1) {
+      errors.push(
+        'TRUST_PROXY must be at least 1 in production (behind the TLS proxy)',
+      );
+    }
     if (env.STORAGE_DRIVER !== 's3' && !env.STORAGE_LOCAL_IN_PRODUCTION) {
       errors.push(
         'STORAGE_DRIVER must be s3 in production (or STORAGE_LOCAL_IN_PRODUCTION=true on a single server)',

@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import type { ClientContext } from '../../../common/application/client-context';
 import { UnitOfWork } from '../../../common/application/unit-of-work';
@@ -18,6 +18,8 @@ import {
   DeviceNotFoundError,
   DevicePairingTargetError,
   DeviceRevokedError,
+  DeviceStillAssignedError,
+  NoDeviceSerialAvailableError,
 } from '../domain/device.errors';
 import {
   type DeviceListFilter,
@@ -45,6 +47,17 @@ const PAIRABLE_STATES: readonly AccountState[] = [
   AccountState.PROFILE_SETUP_REQUIRED,
   AccountState.ACTIVE,
 ];
+
+const SERIAL_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const SERIAL_PREFIXES = [
+  'CG',
+  ...Array.from(SERIAL_LETTERS).flatMap((first) =>
+    Array.from(SERIAL_LETTERS, (second) => first + second).filter(
+      (prefix) => prefix !== 'CG',
+    ),
+  ),
+];
+const SERIAL_SUFFIX_COUNT = 1000;
 
 /**
  * Administrator lifecycle of in-cabin units: register, pair with a driver,
@@ -82,6 +95,24 @@ export class DevicesService {
       return created;
     });
     return { device, secret: secret.toString('base64url') };
+  }
+
+  /** A suggestion only. The database still enforces uniqueness on insert. */
+  async suggestSerialNumber(): Promise<string> {
+    // Start at a random suffix so concurrent suggestions tend to differ.
+    const start = randomInt(SERIAL_SUFFIX_COUNT);
+    for (const prefix of SERIAL_PREFIXES) {
+      const registered = await this.devices.findSerialNumbersStartingWith(
+        `${prefix}-`,
+      );
+      const taken = new Set(registered.map((serial) => serial.toUpperCase()));
+      for (let offset = 0; offset < SERIAL_SUFFIX_COUNT; offset++) {
+        const number = (start + offset) % SERIAL_SUFFIX_COUNT;
+        const candidate = `${prefix}-${String(number).padStart(3, '0')}`;
+        if (!taken.has(candidate)) return candidate;
+      }
+    }
+    throw new NoDeviceSerialAvailableError();
   }
 
   list(
@@ -192,6 +223,27 @@ export class DevicesService {
     return revoked;
   }
 
+  /**
+   * Removes a unit that is no longer assigned (registered by mistake,
+   * revoked, scrapped). Its signed requests stop at once. The driver's medical
+   * history is kept; the audit entry keeps the serial number.
+   */
+  async delete(id: string, actor: DeviceAdminActor): Promise<void> {
+    const device = await this.get(id);
+    if (device.pairedUserId) throw new DeviceStillAssignedError();
+    await this.unitOfWork.run(async () => {
+      await this.devices.lock(id);
+      const current = await this.devices.findById(id);
+      if (current?.pairedUserId) throw new DeviceStillAssignedError();
+      await this.devices.delete(id);
+      await this.record('DEVICE_DELETED', id, actor, {
+        serialNumber: device.serialNumber,
+        label: device.label,
+        status: device.status,
+      });
+    });
+  }
+
   /** The previous secret stops working immediately. */
   async rotateSecret(
     id: string,
@@ -246,7 +298,8 @@ export class DevicesService {
       | 'DEVICE_PAIRED'
       | 'DEVICE_UNPAIRED'
       | 'DEVICE_REVOKED'
-      | 'DEVICE_SECRET_ROTATED',
+      | 'DEVICE_SECRET_ROTATED'
+      | 'DEVICE_DELETED',
     deviceId: string,
     actor: DeviceAdminActor,
     metadata?: Record<string, string | null>,

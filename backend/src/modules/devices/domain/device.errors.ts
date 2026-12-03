@@ -19,11 +19,31 @@ export class DeviceSerialTakenError extends AppError {
   }
 }
 
+export class NoDeviceSerialAvailableError extends AppError {
+  readonly kind = ErrorKind.CONFLICT;
+
+  constructor() {
+    super('DEVICE_SERIAL_UNAVAILABLE', 'No serial number is available.');
+  }
+}
+
 export class DeviceRevokedError extends AppError {
   readonly kind = ErrorKind.BUSINESS_RULE;
 
   constructor() {
     super('DEVICE_REVOKED', 'This device has been revoked.');
+  }
+}
+
+/** A unit still assigned to a driver is unassigned before it is deleted. */
+export class DeviceStillAssignedError extends AppError {
+  readonly kind = ErrorKind.BUSINESS_RULE;
+
+  constructor() {
+    super(
+      'DEVICE_STILL_ASSIGNED',
+      'Unassign this device from its driver before deleting it.',
+    );
   }
 }
 
@@ -58,6 +78,18 @@ export class DeviceAuthenticationError extends AppError {
 
   constructor() {
     super('DEVICE_AUTH_FAILED', 'Device authentication failed.');
+  }
+}
+
+/**
+ * A device request that reached the API over plain HTTP in production. Its
+ * signature may already have been seen on the wire: it is never accepted.
+ */
+export class DeviceTransportError extends AppError {
+  readonly kind = ErrorKind.FORBIDDEN;
+
+  constructor() {
+    super('HTTPS_REQUIRED', 'Devices must connect over HTTPS.');
   }
 }
 

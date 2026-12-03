@@ -62,6 +62,34 @@ export function deriveCarKey(unitSecret: Buffer): Buffer {
   return createHmac('sha256', unitSecret).update(CAR_KEY_CONTEXT).digest();
 }
 
+/** Domain-separation label of the car's reply signature. */
+export const CAR_REPLY_CONTEXT = 'cabinguard/car-reply/v1';
+export const REPLY_SIGNATURE_HEADER = 'x-reply-signature';
+
+/**
+ * Signature of the answer to a car's status report, with the car key:
+ *
+ *   HMAC_SHA256(carKey, CAR_REPLY_CONTEXT \n NONCE \n COMMAND_ID \n KIND)
+ *
+ * NONCE is the report's own nonce, and `-` stands for "no command". The car
+ * forwards a command (it can stop the car) only when this checks out, so a
+ * reply can neither be forged nor replayed onto another report, even by
+ * something that got past TLS.
+ */
+export function signCarReply(
+  carKey: Buffer,
+  nonce: string,
+  command: { id: string; kind: string } | null,
+): string {
+  return createHmac('sha256', carKey)
+    .update(
+      [CAR_REPLY_CONTEXT, nonce, command?.id ?? '-', command?.kind ?? '-'].join(
+        '\n',
+      ),
+    )
+    .digest('hex');
+}
+
 /** Constant-time comparison; malformed signatures simply fail. */
 export function isValidSignature(
   secret: Buffer,

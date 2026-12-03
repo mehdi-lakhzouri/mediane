@@ -2,6 +2,7 @@ import {
   canonicalRequest,
   isFreshTimestamp,
   isValidSignature,
+  signCarReply,
   signRequest,
   type SignedRequestParts,
 } from './device-signature';
@@ -72,5 +73,26 @@ describe('device request signature', () => {
     expect(isFreshTimestamp('1790000301', now, 300)).toBe(false);
     expect(isFreshTimestamp('1790000000000', now, 300)).toBe(false);
     expect(isFreshTimestamp('abc', now, 300)).toBe(false);
+  });
+});
+
+describe('car reply signature', () => {
+  const key = Buffer.from(Array.from({ length: 32 }, (_, i) => i));
+
+  it('matches the fixed vector the car firmware checks', () => {
+    // Same bytes as firmware/sensor_ecu/cloud_link.h handleAnswer().
+    expect(
+      signCarReply(key, 'nonce-abc', { id: '019a-id', kind: 'EMERGENCY' }),
+    ).toBe('72cb62b6c03bb37c26e6d3317ec828198607eca7db502f279f85aec5859ed90a');
+  });
+
+  it('binds the command to the nonce of the report', () => {
+    const command = { id: '019a-id', kind: 'EMERGENCY' };
+    const signature = signCarReply(key, 'nonce-abc', command);
+    expect(signCarReply(key, 'nonce-xyz', command)).not.toBe(signature);
+    expect(
+      signCarReply(key, 'nonce-abc', { ...command, kind: 'RESET' }),
+    ).not.toBe(signature);
+    expect(signCarReply(key, 'nonce-abc', null)).not.toBe(signature);
   });
 });

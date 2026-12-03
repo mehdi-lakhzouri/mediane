@@ -16,11 +16,33 @@ const production = (): Record<string, string> => ({
   STORAGE_DRIVER: 's3',
   S3_BUCKET: 'avatars',
   S3_REGION: 'auto',
+  TRUST_PROXY: '1',
 });
 
 describe('validateEnv in production', () => {
   it('accepts S3 storage', () => {
     expect(() => validateEnv(production())).not.toThrow();
+  });
+
+  it('refuses a plain-HTTP public API URL', () => {
+    expect(() =>
+      validateEnv({
+        ...production(),
+        API_PUBLIC_URL: 'http://api.example.com',
+      }),
+    ).toThrow(/API_PUBLIC_URL must be https in production/);
+    expect(() =>
+      validateEnv({
+        ...production(),
+        API_PUBLIC_URL: 'https://api.example.com',
+      }),
+    ).not.toThrow();
+  });
+
+  it('requires trusting the TLS proxy', () => {
+    expect(() => validateEnv({ ...production(), TRUST_PROXY: '0' })).toThrow(
+      /TRUST_PROXY must be at least 1 in production/,
+    );
   });
 
   it('refuses local storage by default', () => {

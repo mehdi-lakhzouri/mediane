@@ -33,7 +33,7 @@ const char *CONFIG_UUID     = "c6a10003-3f2b-4e8a-9d51-7b2e0c4a9f10";
 const char *NET_STATUS_UUID = "c6a10004-3f2b-4e8a-9d51-7b2e0c4a9f10";
 const char *CAR_STATUS_UUID = "c6a10005-3f2b-4e8a-9d51-7b2e0c4a9f10";
 
-const char *FIRMWARE = "1.1.0";
+const char *FIRMWARE = "1.2.0";
 const bool HAS_GSM_MODULE = false;
 const unsigned long WIFI_TIMEOUT_MS = 20000;
 

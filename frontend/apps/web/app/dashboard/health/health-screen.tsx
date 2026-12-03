@@ -9,24 +9,14 @@ import type {
   SortingState,
 } from "@tanstack/react-table";
 import {
-  Activity,
   ArrowUpRight,
-  Brain,
-  CalendarDays,
-  Clock3,
   Cpu,
-  HeartPulse,
-  Inbox,
   Info,
-  Link2,
   Plus,
   Search,
   Server,
-  Settings2,
-  ShieldCheck,
+  Trash2,
   UserRound,
-  Wifi,
-  WifiOff,
   X,
 } from "lucide-react";
 import { Badge } from "@repo/ui/components/ui/badge";
@@ -41,12 +31,9 @@ import {
 } from "@repo/ui/components/ui/select";
 import { DataTable } from "../../components/data-table/data-table";
 import {
-  DetailRow,
-  DetailSection,
-  DetailSheet,
-  SheetSummary,
-  SummaryVisual,
-} from "../../components/dashboard/detail-sheet";
+  ConfirmDialog,
+  type ConfirmRequest,
+} from "../../components/dashboard/confirm-dialog";
 import { LiveRefresh } from "../../components/dashboard/live-refresh";
 import { useToast } from "../../components/dashboard/toast-provider";
 import {
@@ -57,21 +44,19 @@ import {
 } from "../../components/dashboard/motion";
 import { fullName, initials } from "../../components/dashboard/users/format";
 import {
+  deleteDevice,
   listAllAdminDevices,
   type AdminDevice,
 } from "../../../lib/api/admin-devices";
+import { useErrorText } from "../../../lib/i18n/api-errors";
 import { useFormatters, useMessages } from "../../../lib/i18n/locale-provider";
-import {
-  DeviceActions,
-  RegisterDeviceDialog,
-  SecretDialog,
-  SetupBadge,
-  SetupSteps,
-} from "./device-admin";
+import { RegisterDeviceDialog, SecretDialog, SetupBadge } from "./device-admin";
+import { DeviceDetailModal } from "./device-detail-modal";
 import { deviceAdminMessages } from "./device-admin.messages";
 import { healthMessages } from "./health-screen.messages";
 import { DETECTORS, deviceHealth, type DetectorState } from "./health-status";
 import { HealthStats } from "./health-stats";
+import { StatusBadge } from "./status-badge";
 
 type CoverageFilter =
   | "ALL"
@@ -83,11 +68,6 @@ type CoverageFilter =
   | "DEGRADED"
   | "UNASSIGNED"
   | "NETWORK_PENDING";
-const DETECTOR_ICONS = {
-  cardiac: HeartPulse,
-  seizure: Activity,
-  stroke: Brain,
-} as const;
 const priority: Record<DetectorState, number> = {
   UNAVAILABLE: 0,
   ERROR: 1,
@@ -98,42 +78,13 @@ const priority: Record<DetectorState, number> = {
 
 const setupRank = { UNASSIGNED: 0, NETWORK_PENDING: 1, CONNECTED: 2 } as const;
 
-function StatusBadge({ state }: { state: DetectorState }) {
-  const t = useMessages(healthMessages);
-  const labels = {
-    READY: t.ready,
-    WARMING_UP: t.warming,
-    DEGRADED: t.degraded,
-    ERROR: t.failed,
-    UNAVAILABLE: t.unavailable,
-  };
-  return (
-    <Badge
-      variant={
-        state === "READY"
-          ? "success"
-          : state === "ERROR"
-            ? "danger"
-            : state === "UNAVAILABLE"
-              ? "outline"
-              : "warning"
-      }
-      className="gap-1.5 text-[11px]"
-    >
-      <span
-        aria-hidden="true"
-        className="size-1.5 shrink-0 rounded-full bg-current"
-      />
-      {labels[state]}
-    </Badge>
-  );
-}
-
 export function HealthScreen() {
   const t = useMessages(healthMessages);
   const admin = useMessages(deviceAdminMessages);
   const format = useFormatters();
   const toast = useToast();
+  const errorText = useErrorText();
+  const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
   const [registerOpen, setRegisterOpen] = useState(false);
   const [issued, setIssued] = useState<{
     serialNumber: string;
@@ -221,6 +172,31 @@ export function HealthScreen() {
           )
         : [...(previous?.items ?? []), updated],
     }));
+  const removeDevice = (id: string) =>
+    setSnapshot((previous) =>
+      previous
+        ? { ...previous, items: previous.items.filter((d) => d.id !== id) }
+        : previous,
+    );
+  /** Typed confirmation, then the unit is gone from the table and the modal. */
+  const askDelete = (device: AdminDevice) =>
+    setConfirm({
+      title: admin.actions.deleteTitle,
+      description: admin.actions.deleteDescription(device.serialNumber),
+      actionLabel: admin.actions.delete,
+      destructive: true,
+      confirmText: device.serialNumber,
+      run: async () => {
+        try {
+          await deleteDevice(device.id);
+          setDetailId((open) => (open === device.id ? null : open));
+          removeDevice(device.id);
+          toast.success(admin.actions.deleted(device.serialNumber));
+        } catch (err) {
+          toast.error(admin.actions.failed, errorText.message(err));
+        }
+      },
+    });
   const filtered = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
     const matches = devices.filter((device) => {
@@ -239,12 +215,12 @@ export function HealthScreen() {
           (coverage === "UNASSIGNED" || coverage === "NETWORK_PENDING"
             ? device.status === "ACTIVE" && device.setup === coverage
             : coverage === "ONLINE"
-            ? health.online
-            : coverage === "OFFLINE"
-              ? !health.online
-              : coverage === "ATTENTION"
-                ? health.state !== "READY"
-                : health.state === coverage))
+              ? health.online
+              : coverage === "OFFLINE"
+                ? !health.online
+                : coverage === "ATTENTION"
+                  ? health.state !== "READY"
+                  : health.state === coverage))
       );
     });
     const sort = sorting[0];
@@ -464,20 +440,45 @@ export function HealthScreen() {
       {
         id: "actions",
         header: () => <span className="sr-only">{t.details}</span>,
-        size: 48,
+        size: 92,
         enableSorting: false,
         cell: ({ row: { original: device } }) => (
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t.viewDetails(device.serialNumber)}
-            onClick={() => setDetailId(device.id)}
-          >
-            <ArrowUpRight className="size-4" />
-          </Button>
+          <div className="flex items-center justify-end gap-0.5">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t.viewDetails(device.serialNumber)}
+              onClick={(event) => {
+                event.stopPropagation();
+                setDetailId(device.id);
+              }}
+            >
+              <ArrowUpRight className="size-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              disabled={!!device.pairedUserId}
+              aria-label={admin.actions.deleteUnit(device.serialNumber)}
+              title={
+                device.pairedUserId
+                  ? admin.actions.deleteBlocked
+                  : admin.actions.deleteUnit(device.serialNumber)
+              }
+              onClick={(event) => {
+                event.stopPropagation();
+                askDelete(device);
+              }}
+              className="text-muted-foreground hover:bg-danger-surface hover:text-danger-strong"
+            >
+              <Trash2 className="size-4" />
+            </Button>
+          </div>
         ),
       },
     ],
+    // askDelete only reads stable setters and the messages already listed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [t, admin, format, now, stale],
   );
 
@@ -543,7 +544,7 @@ export function HealthScreen() {
 
       <motion.div variants={sectionMotion}>
         <DataTable
-          cardFullWidthColumns={["driver", "detectors", "lastSeen"]}
+          cardFullWidthColumns={["driver", "setup", "detectors", "lastSeen"]}
           columns={columns}
           data={visible}
           rowCount={filtered.length}
@@ -652,7 +653,10 @@ export function HealthScreen() {
                 </Button>
               ) : (
                 snapshot && (
-                  <Button onClick={() => setRegisterOpen(true)} className="mt-2">
+                  <Button
+                    onClick={() => setRegisterOpen(true)}
+                    className="mt-2"
+                  >
                     <Plus />
                     {admin.register.open}
                   </Button>
@@ -670,25 +674,19 @@ export function HealthScreen() {
         {t.privacy}
       </motion.p>
 
-      <DetailSheet
-        open={!!selected}
+      <DeviceDetailModal
+        device={selected}
+        health={selected ? deviceHealth(selected, now, stale) : null}
+        online={selected ? deviceHealth(selected, now).online : false}
+        stale={stale}
+        safeDate={safeDate}
+        unitOf={unitOf}
         onClose={() => setDetailId(null)}
-        title={t.details}
-        subtitle={t.detailHint}
-      >
-        {selected && (
-          <DeviceDetails
-            device={selected}
-            health={deviceHealth(selected, now, stale)}
-            online={deviceHealth(selected, now).online}
-            stale={stale}
-            safeDate={safeDate}
-            unitOf={unitOf}
-            onChanged={replaceDevice}
-            onSecret={setIssued}
-          />
-        )}
-      </DetailSheet>
+        onChanged={replaceDevice}
+        onSecret={setIssued}
+        onDelete={askDelete}
+      />
+      <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} />
 
       <RegisterDeviceDialog
         open={registerOpen}
@@ -702,167 +700,5 @@ export function HealthScreen() {
       />
       <SecretDialog issued={issued} onClose={() => setIssued(null)} />
     </motion.div>
-  );
-}
-
-/** Sheet body for one cabin unit, laid out like the driver details. */
-function DeviceDetails({
-  device,
-  health,
-  online,
-  stale,
-  safeDate,
-  unitOf,
-  onChanged,
-  onSecret,
-}: {
-  device: AdminDevice;
-  health: ReturnType<typeof deviceHealth>;
-  online: boolean;
-  stale: boolean;
-  safeDate: (date: string | null | undefined) => string;
-  unitOf: ReadonlyMap<string, string>;
-  onChanged: (device: AdminDevice) => void;
-  onSecret: (issued: { serialNumber: string; secret: string }) => void;
-}) {
-  const t = useMessages(healthMessages);
-  const admin = useMessages(deviceAdminMessages);
-  const format = useFormatters();
-  return (
-    <>
-      <SheetSummary
-        visual={<SummaryVisual icon={Cpu} />}
-        title={device.label}
-        subtitle={
-          <span className="font-mono text-[13px]">{device.serialNumber}</span>
-        }
-        badges={
-          <>
-            {device.status === "ACTIVE" && <SetupBadge setup={device.setup} />}
-            <StatusBadge state={health.state} />
-          </>
-        }
-      />
-      {stale && (
-        <p
-          role="status"
-          className="mt-4 rounded-lg bg-warning-surface p-3 text-xs text-warning-strong"
-        >
-          {t.error}
-        </p>
-      )}
-      <DetailSection icon={UserRound} title={t.assignment}>
-        <DetailRow
-          icon={UserRound}
-          label={t.driver}
-          value={
-            device.pairedDriver ? (
-              <>
-                <span className="block font-semibold">
-                  {fullName(device.pairedDriver)}
-                </span>
-                <span className="text-xs font-normal text-muted-foreground">
-                  {device.pairedDriver.email}
-                </span>
-              </>
-            ) : device.pairedUserId ? (
-              t.unknown
-            ) : (
-              t.unpaired
-            )
-          }
-        />
-        <DetailRow
-          icon={Link2}
-          label={t.pairedAt}
-          value={safeDate(device.pairedAt)}
-        />
-      </DetailSection>
-      {device.status === "ACTIVE" && (
-        <DetailSection icon={Wifi} title={admin.setup.section}>
-          <SetupSteps setup={device.setup} />
-          <p className="mt-3 text-[12px] text-muted-foreground">
-            {admin.setup.hints[device.setup]}
-          </p>
-          <DetailRow
-            icon={Wifi}
-            label={admin.setup.connectedAt}
-            value={safeDate(device.connectedAt)}
-          />
-        </DetailSection>
-      )}
-      <DetailSection icon={Wifi} title={t.connection}>
-        <DetailRow
-          icon={health.online ? Wifi : WifiOff}
-          label={t.device}
-          value={
-            stale
-              ? t.unknown
-              : device.status === "REVOKED"
-                ? t.revokedLabel
-                : online
-                  ? t.onlineLabel
-                  : t.offlineLabel
-          }
-        />
-        <DetailRow
-          icon={ShieldCheck}
-          label={t.coverage}
-          value={<StatusBadge state={health.state} />}
-          hint={t.reasons[health.reason]}
-        />
-        {DETECTORS.map((key) => (
-          <DetailRow
-            key={key}
-            icon={DETECTOR_ICONS[key]}
-            label={t[key]}
-            value={<StatusBadge state={health.detectors[key]} />}
-          />
-        ))}
-        <DetailRow
-          icon={Clock3}
-          label={t.lastSeen}
-          value={safeDate(device.lastSeenAt)}
-        />
-        <DetailRow
-          icon={Inbox}
-          label={t.queue}
-          value={health.queue === null ? "—" : format.number(health.queue)}
-          hint={t.queueHelp}
-        />
-      </DetailSection>
-      <DetailSection icon={Settings2} title={t.configuration}>
-        <DetailRow
-          icon={Cpu}
-          label={t.firmware}
-          value={device.firmwareVersion || t.unknown}
-        />
-        <DetailRow
-          icon={Server}
-          label={t.runtime}
-          value={device.runtimeHealth?.runtimeVersion || t.unknown}
-        />
-        <DetailRow
-          icon={Link2}
-          label={t.association}
-          value={
-            <span className="font-mono text-[11px] break-all">
-              {device.associationId || t.unknown}
-            </span>
-          }
-        />
-        <DetailRow
-          icon={CalendarDays}
-          label={t.createdAt}
-          value={safeDate(device.createdAt)}
-        />
-      </DetailSection>
-      <DeviceActions
-        device={device}
-        unitOf={unitOf}
-        onChanged={onChanged}
-        onSecret={onSecret}
-      />
-    </>
   );
 }

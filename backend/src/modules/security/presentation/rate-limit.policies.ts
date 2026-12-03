@@ -30,8 +30,18 @@ export const RateLimitPolicies = {
   MFA_MANAGE: { limit: 10, ttlSeconds: 900 },
   /** Bounds join-code guessing (a valid code still needs the owner's approval). */
   FAMILY_JOIN: { limit: 10, ttlSeconds: 3600, blockSeconds: 3600 },
-  /** In-cabin units: heartbeats plus bursts of events during an episode. */
-  DEVICE: { limit: 120, ttlSeconds: 60 },
+  /**
+   * Device routes per client IP, before authentication. Generous: several
+   * units and cars can share one address (phone hotspot, carrier NAT). The
+   * per-device quotas below are the real bound.
+   */
+  DEVICE: { limit: 600, ttlSeconds: 60 },
+  /** One cabin unit, after authentication: heartbeats plus event bursts. */
+  DEVICE_UNIT: { limit: 240, ttlSeconds: 60 },
+  /** One robot car, after authentication: a report a second plus bursts. */
+  DEVICE_CAR: { limit: 120, ttlSeconds: 60 },
+  /** Failed device signatures from one IP before it is shut out. */
+  DEVICE_AUTH_FAILURES: { limit: 20, ttlSeconds: 300, blockSeconds: 900 },
   /** Driver-side safety actions (acknowledge, SOS). Never blocks for long. */
   SAFETY_ACTION: { limit: 30, ttlSeconds: 60 },
 } as const satisfies Record<string, RateLimitPolicy>;

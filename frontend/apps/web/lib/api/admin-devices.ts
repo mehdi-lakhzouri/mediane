@@ -99,6 +99,10 @@ export interface DeviceWithSecret {
   secret: string;
 }
 
+export function suggestDeviceSerial(): Promise<{ serialNumber: string }> {
+  return api.get<{ serialNumber: string }>("/admin/devices/serial-suggestion");
+}
+
 export function registerDevice(input: {
   serialNumber: string;
   label: string;
@@ -121,6 +125,14 @@ export function unassignDevice(deviceId: string): Promise<AdminDevice> {
 /** Permanent: the unit can no longer reach the API. */
 export function revokeDevice(deviceId: string): Promise<AdminDevice> {
   return api.post<AdminDevice>(`/admin/devices/${deviceId}/revoke`);
+}
+
+/**
+ * Removes an unassigned unit for good (registered by mistake, revoked,
+ * scrapped). The drivers' medical history is kept.
+ */
+export function deleteDevice(deviceId: string): Promise<null> {
+  return api.delete<null>(`/admin/devices/${deviceId}`);
 }
 
 /** The previous secret stops working at once. */

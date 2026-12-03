@@ -255,7 +255,7 @@ describe('Safety (e2e)', () => {
       [method](`${API}${path}`)
       .set('Authorization', `Bearer ${drivers[name].token}`);
 
-  const asAdmin = (method: 'get' | 'post', path: string) => {
+  const asAdmin = (method: 'get' | 'post' | 'delete', path: string) => {
     const req = request(server)[method](`${API}${path}`);
     req.set('Cookie', adminJar.header());
     if (method !== 'get') {
@@ -309,6 +309,39 @@ describe('Safety (e2e)', () => {
         .set('Cookie', adminJar.header())
         .send({ serialNumber: `CG-${stamp}-X`, label: 'No CSRF' })
         .expect(403);
+    });
+
+    it('suggests an unused serial and enforces uniqueness at registration', async () => {
+      const suggestionPath = '/admin/devices/serial-suggestion';
+      await as('amira', 'get', suggestionPath).expect(403);
+      const suggestion = await asAdmin('get', suggestionPath)
+        .expect('Cache-Control', 'private, no-store')
+        .expect(200);
+      const { serialNumber } = dataOf<{ serialNumber: string }>(suggestion);
+      expect(serialNumber).toMatch(/^[A-Z]{2}-[0-9]{3}$/);
+      expect(
+        await prisma.vehicleDevice.findFirst({
+          where: {
+            serialNumber: { equals: serialNumber, mode: 'insensitive' },
+          },
+          select: { id: true },
+        }),
+      ).toBeNull();
+
+      const register = () =>
+        asAdmin('post', '/admin/devices').send({
+          serialNumber,
+          label: 'Generated serial',
+        });
+      const registered = await register().expect(201);
+      deviceIds.push(dataOf<{ device: Device }>(registered).device.id);
+      const conflict = await register().expect(409);
+      expect(codeOf(conflict)).toBe('DEVICE_SERIAL_TAKEN');
+
+      const next = await asAdmin('get', suggestionPath).expect(200);
+      expect(dataOf<{ serialNumber: string }>(next).serialNumber).not.toBe(
+        serialNumber,
+      );
     });
 
     it('registers a unit and reveals its secret once', async () => {
@@ -423,6 +456,45 @@ describe('Safety (e2e)', () => {
         const res = await attempt().expect(401);
         expect(codeOf(res)).toBe('DEVICE_AUTH_FAILED');
       }
+    });
+
+    it('accepts a replayed request once, even when the copies race', async () => {
+      const nonce = `race-${stamp}-nonce-0001`;
+      const copies = await Promise.all(
+        Array.from({ length: 10 }, () =>
+          deviceRequest(
+            server,
+            unit,
+            `${API}/device/heartbeat`,
+            {},
+            { nonce },
+          ).then((res) => res.status),
+        ),
+      );
+      expect(copies.filter((status) => status === 200)).toHaveLength(1);
+      expect(copies.filter((status) => status === 401)).toHaveLength(9);
+    });
+
+    it('binds the signature to the route and the method', async () => {
+      const moved = await deviceRequest(
+        server,
+        unit,
+        `${API}/device/events`,
+        {},
+        { signedPath: `${API}/device/heartbeat` },
+      ).expect(401);
+      expect(codeOf(moved)).toBe('DEVICE_AUTH_FAILED');
+      const query = await deviceRequest(
+        server,
+        unit,
+        `${API}/device/heartbeat?x=1`,
+        {},
+        { signedPath: `${API}/device/heartbeat` },
+      ).expect(401);
+      expect(codeOf(query)).toBe('DEVICE_AUTH_FAILED');
+      await deviceRequest(server, unit, `${API}/device/heartbeat`, undefined, {
+        signedMethod: 'GET',
+      }).expect(401);
     });
 
     it('refuses events from a unit without a driver', async () => {
@@ -1110,5 +1182,61 @@ describe('Safety (e2e)', () => {
       },
       70000,
     );
+  });
+
+  describe('device deletion', () => {
+    it('deletes an unassigned unit and keeps the driver history', async () => {
+      const before = await prisma.medicalEvent.count({
+        where: { deviceId: unit.id },
+      });
+      expect(before).toBeGreaterThan(0);
+
+      const assigned = await asAdmin(
+        'delete',
+        `/admin/devices/${unit.id}`,
+      ).expect(422);
+      expect(codeOf(assigned)).toBe('DEVICE_STILL_ASSIGNED');
+
+      await asAdmin('post', `/admin/devices/${unit.id}/unpair`).expect(200);
+      const deleted = await asAdmin(
+        'delete',
+        `/admin/devices/${unit.id}`,
+      ).expect(200);
+      expect(body(deleted).data).toBeNull();
+
+      await asAdmin('get', `/admin/devices/${unit.id}`).expect(404);
+      await asAdmin('delete', `/admin/devices/${unit.id}`).expect(404);
+      await deviceRequest(server, unit, `${API}/device/heartbeat`).expect(401);
+
+      // The driver's events stay, detached from the unit.
+      expect(
+        await prisma.medicalEvent.count({ where: { deviceId: unit.id } }),
+      ).toBe(0);
+      expect(
+        await prisma.medicalEvent.count({
+          where: { userId: drivers.amira.id, deviceId: null, source: 'DEVICE' },
+        }),
+      ).toBeGreaterThanOrEqual(before);
+
+      const audit = await prisma.auditLog.findFirst({
+        where: { action: 'DEVICE_DELETED', targetId: unit.id },
+      });
+      expect(audit?.metadata).toMatchObject({
+        serialNumber: unit.serialNumber,
+      });
+    });
+
+    it('is for administrators only, with CSRF', async () => {
+      const spare = await registerUnit('F');
+      await request(server)
+        .delete(`${API}/admin/devices/${spare.id}`)
+        .set('Authorization', `Bearer ${drivers.amira.token}`)
+        .expect(403);
+      await request(server)
+        .delete(`${API}/admin/devices/${spare.id}`)
+        .set('Cookie', adminJar.header())
+        .expect(403);
+      await asAdmin('get', `/admin/devices/${spare.id}`).expect(200);
+    });
   });
 });

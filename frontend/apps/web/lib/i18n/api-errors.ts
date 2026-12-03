@@ -57,12 +57,15 @@ const messages = defineMessages({
       DEVICE_NOT_FOUND: "This device does not exist.",
       DEVICE_SERIAL_TAKEN:
         "A device with this serial number is already registered.",
+      DEVICE_SERIAL_UNAVAILABLE: "No serial number is available.",
       DEVICE_REVOKED: "This device has been revoked.",
       DRIVER_ALREADY_PAIRED:
         "This driver already has a device. Unpair it first.",
       DEVICE_PAIRING_INVALID:
         "Devices can only be paired with an existing, non-suspended driver.",
       DEVICE_NOT_PAIRED: "This device is not paired with a driver.",
+      DEVICE_STILL_ASSIGNED:
+        "Unassign this device from its driver before deleting it.",
       FAMILY_NOT_FOUND: "This family does not exist.",
       NOT_IN_FAMILY: "You are not part of a family.",
       FAMILY_OWNER_ONLY: "Only the family owner can do this.",
@@ -158,12 +161,15 @@ const messages = defineMessages({
       DEVICE_NOT_FOUND: "Cet appareil n’existe pas.",
       DEVICE_SERIAL_TAKEN:
         "Un appareil avec ce numéro de série est déjà enregistré.",
+      DEVICE_SERIAL_UNAVAILABLE: "Aucun numéro de série n’est disponible.",
       DEVICE_REVOKED: "Cet appareil a été révoqué.",
       DRIVER_ALREADY_PAIRED:
         "Ce conducteur a déjà un appareil. Dissociez-le d’abord.",
       DEVICE_PAIRING_INVALID:
         "Un appareil ne peut être associé qu’à un conducteur existant et non suspendu.",
       DEVICE_NOT_PAIRED: "Cet appareil n’est associé à aucun conducteur.",
+      DEVICE_STILL_ASSIGNED:
+        "Retirez l’attribution de cet appareil avant de le supprimer.",
       FAMILY_NOT_FOUND: "Cette famille n’existe pas.",
       NOT_IN_FAMILY: "Vous ne faites partie d’aucune famille.",
       FAMILY_OWNER_ONLY: "Seul le propriétaire de la famille peut faire cela.",
