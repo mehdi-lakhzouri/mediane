@@ -65,7 +65,8 @@ class DashboardGateway:
             return
         try:
             self.manifest = self.manifest or verified_manifest()
-            self.client = self.client or DeviceClient(self.config['api'], self.config['serial'], self.config['secret'])
+            self.client = self.client or DeviceClient(self.config['api'], self.config['serial'], self.config['secret'],
+                                                       allow_insecure=self.config.get('allowInsecure', False))
             key = hashlib.sha256((self.config['api'].rstrip('/') + ':' + self.config['serial']).encode()).hexdigest()[:16]
             self.outbox = self.outbox or Outbox(ROOT / '.gateway' / f'dashboard-{key}.sqlite')
             self.baseline_sent = self.outbox.db.execute("SELECT COUNT(*) FROM deliveries WHERE state='sent'").fetchone()[0]

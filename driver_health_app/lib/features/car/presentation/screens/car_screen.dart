@@ -8,13 +8,16 @@ import 'package:driver_health_app/core/presentation/widgets/inline_message.dart'
 import 'package:driver_health_app/core/presentation/widgets/surface_card.dart';
 import 'package:driver_health_app/core/theme/app_colors.dart';
 import 'package:driver_health_app/features/car/application/car_controller.dart';
+import 'package:driver_health_app/features/car/application/remote_car_provider.dart';
+import 'package:driver_health_app/features/car/data/remote_car_repository.dart';
 import 'package:driver_health_app/features/car/domain/car_models.dart';
 import 'package:driver_health_app/features/car/presentation/widgets/car_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-/// My car: the paired robot car, its live state and its network.
+/// My car: the car's live state through Mediane (anywhere), and over
+/// Bluetooth when the phone is next to it (pairing, network setup).
 class CarScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
@@ -49,6 +52,9 @@ class _CarScreenState extends ConsumerState<CarScreen> {
   Widget build(BuildContext context) {
     final car = ref.watch(carControllerProvider);
     final controller = ref.read(carControllerProvider.notifier);
+    // keeps showing the last answer while it refreshes
+    final remote = ref.watch(remoteCarProvider).value;
+    final nearby = car.link == CarLink.connected;
 
     return ContentPage(
       title: 'My car',
@@ -58,6 +64,8 @@ class _CarScreenState extends ConsumerState<CarScreen> {
       onBack: () => context.pop(),
       entranceKey: car.paired,
       children: [
+        if (remote != null && remote.paired)
+          ..._remoteSection(remote, bluetoothStatus: nearby ? car.car : null),
         if (!car.paired) ...[
           const SurfaceCard(
             child: Column(
@@ -104,8 +112,11 @@ class _CarScreenState extends ConsumerState<CarScreen> {
           ),
           const SizedBox(height: 12),
           if (car.link == CarLink.connected) ...[
-            CarStatusCard(status: car.car),
-            const SizedBox(height: 12),
+            // shown in the live section above when the backend knows the car
+            if (remote == null || !remote.paired) ...[
+              CarStatusCard(status: car.car),
+              const SizedBox(height: 12),
+            ],
             NetworkCard(
               status: car.network,
               onEdit: () => unawaited(context.push(AppRoutes.carNetwork)),
@@ -114,7 +125,9 @@ class _CarScreenState extends ConsumerState<CarScreen> {
             const InlineMessage(
               tone: InlineMessageTone.info,
               icon: Icons.info_outline_rounded,
-              message: 'Live over Bluetooth. The app shows the car but can never drive or stop it.',
+              message:
+                  'Bluetooth is used to pair and set up the car. The app shows '
+                  'the car but can never drive or stop it.',
             ),
           ],
           const SizedBox(height: 20),
@@ -131,6 +144,27 @@ class _CarScreenState extends ConsumerState<CarScreen> {
     );
   }
 }
+
+/// Live state through the backend, with the timeline. Over Bluetooth the
+/// state is fresher, so it is used when the phone is next to the car.
+List<Widget> _remoteSection(RemoteCar remote, {CarStatus? bluetoothStatus}) => [
+  RemoteLinkCard(car: remote),
+  const SizedBox(height: 12),
+  if (remote.pendingCommand != null) ...[
+    PendingCommandBanner(kind: remote.pendingCommand!),
+    const SizedBox(height: 12),
+  ],
+  if (bluetoothStatus != null || remote.status != null) ...[
+    CarStatusCard(
+      status:
+          bluetoothStatus ??
+          (remote.online ? remote.status : const CarStatus(online: false)),
+    ),
+    const SizedBox(height: 12),
+  ],
+  CarTimelineCard(entries: remote.timeline),
+  const SizedBox(height: 20),
+];
 
 /// Short text for a network state, shared by the screens.
 String networkLabel(NetworkStatus? status) {

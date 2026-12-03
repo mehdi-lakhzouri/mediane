@@ -1,6 +1,7 @@
 import 'package:driver_health_app/core/presentation/widgets/surface_card.dart';
 import 'package:driver_health_app/core/theme/app_colors.dart';
 import 'package:driver_health_app/features/car/application/car_controller.dart';
+import 'package:driver_health_app/features/car/data/remote_car_repository.dart';
 import 'package:driver_health_app/features/car/domain/car_models.dart';
 import 'package:driver_health_app/features/car/presentation/screens/car_screen.dart';
 import 'package:flutter/material.dart';
@@ -250,5 +251,148 @@ class NetworkCard extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// The car as reported to the backend over WiFi: works away from the car.
+class RemoteLinkCard extends StatelessWidget {
+  const new({required this.car, super.key});
+
+  final RemoteCar car;
+
+  @override
+  Widget build(BuildContext context) {
+    final at = car.reportedAt;
+    final (color, text) = car.online
+        ? (AppColors.mint, 'Live through the internet')
+        : (
+            AppColors.slate,
+            at == null
+                ? 'The car has not reported yet. Set up its WiFi below.'
+                : 'Last report ${_ago(at)}',
+          );
+    return SurfaceCard(
+      child: Row(
+        children: [
+          const Icon(Icons.cloud_outlined, color: AppColors.cyan, size: 28),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Through Mediane', style: _title),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    _Dot(color),
+                    const SizedBox(width: 6),
+                    Flexible(child: Text(text, style: _muted)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _ago(DateTime at) {
+    final d = DateTime.now().difference(at);
+    if (d.inSeconds < 60) return '${d.inSeconds.clamp(0, 59)} s ago';
+    if (d.inMinutes < 60) return '${d.inMinutes} min ago';
+    if (d.inHours < 24) return '${d.inHours} h ago';
+    return '${d.inDays} d ago';
+  }
+}
+
+/// A command from the cabin unit on its way to the car.
+class PendingCommandBanner extends StatelessWidget {
+  const new({required this.kind, super.key});
+
+  final String kind;
+
+  @override
+  Widget build(BuildContext context) => SurfaceCard(
+    highlighted: true,
+    child: Row(
+      children: [
+        Icon(
+          kind == 'EMERGENCY'
+              ? Icons.warning_amber_rounded
+              : Icons.restart_alt_rounded,
+          color: kind == 'EMERGENCY' ? AppColors.coral : AppColors.cyan,
+          size: 26,
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            kind == 'EMERGENCY'
+                ? 'Emergency sent: the car is about to pull over.'
+                : 'Reset sent to the car.',
+            style: _title,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// What happened in the car, newest first.
+class CarTimelineCard extends StatelessWidget {
+  const new({required this.entries, super.key});
+
+  final List<CarTimelineEntry> entries;
+
+  @override
+  Widget build(BuildContext context) => SurfaceCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('WHAT HAPPENED', style: _muted),
+        const SizedBox(height: 8),
+        if (entries.isEmpty)
+          const Text('Nothing yet.', style: _muted)
+        else
+          for (final e in entries.take(8))
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 64,
+                    child: Text(
+                      _time(e.at),
+                      style: const TextStyle(
+                        color: AppColors.slate,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      e.text,
+                      style: TextStyle(
+                        color: _emergency(e) ? AppColors.coral : Colors.white,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+      ],
+    ),
+  );
+
+  static bool _emergency(CarTimelineEntry e) =>
+      e.text.startsWith('Emergency') ||
+      const {'WARN', 'STOP_IN_LANE'}.contains(e.state);
+
+  static String _time(DateTime at) {
+    final t = at.toLocal();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${two(t.hour)}:${two(t.minute)}:${two(t.second)}';
   }
 }

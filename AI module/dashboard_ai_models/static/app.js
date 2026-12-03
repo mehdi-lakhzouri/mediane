@@ -116,6 +116,7 @@ function renderPorts(v) {
   portsKey = key;
   const opts = [["auto", "Auto-detect ESP32"]]
     .concat(v.ports.map((p) => [p.device, `${p.device}${p.esp32 ? " · ESP32" : ""} · ${p.desc.replace(` (${p.device})`, "")}`]))
+    .concat(v.cloud_available ? [["cloud", "Through the backend (WiFi)"]] : [])
     .concat([["fake", "Simulated robot"], ["off", "Off"]]);
   if (!opts.some(([val]) => val === v.selected)) opts.splice(1, 0, [v.selected, `${v.selected} (not found)`]);
   sel.innerHTML = opts.map(([val, txt]) => `<option value="${esc(val)}">${esc(txt)}</option>`).join("");
@@ -127,25 +128,31 @@ function onVehicle(v) {
   vehicle = v;
   renderPorts(v);
   const link = $("vLink");
-  const linkText = { off: "robot link off", silent: `${v.port}: no answer`,
-                     searching: v.selected === "auto" ? "no ESP32 found, plug in the robot" : `cannot open ${v.selected}`,
-                     connected: `connected on ${v.port}` }[v.link];
+  const cloud = v.selected === "cloud";
+  const linkText = { off: "robot link off",
+                     silent: cloud ? "backend reached, the car is not reporting (WiFi off?)" : `${v.port}: no answer`,
+                     searching: cloud ? "cannot reach the backend" :
+                       v.selected === "auto" ? "no ESP32 found, plug in the robot" : `cannot open ${v.selected}`,
+                     connected: cloud ? "car reporting through the backend (WiFi)" : `connected on ${v.port}` }[v.link];
   link.textContent = linkText;
   link.className = `v-link ${v.link === "connected" ? "ok" : v.link === "off" ? "" : "bad"}`;
 
   const cmd = $("vCmd");
   if (v.mode === "warning") {
     cmd.textContent = `Alarm: 1 in ${Math.ceil(v.countdown)} s`; cmd.className = "v-big warning";
+    if (cloud) cmd.textContent = `Alarm: emergency in ${Math.ceil(v.countdown)} s`;
     $("vCmdWhy").textContent = `${v.cause}, driver can cancel`;
   } else if (v.mode === "emergency") {
     cmd.textContent = "1 EMERGENCY"; cmd.className = "v-big critical";
-    $("vCmdWhy").textContent = `${v.cause || "emergency"}: pull over`;
+    $("vCmdWhy").textContent = cloud ? `${v.cause || "emergency"}: sent through the backend, the car pulls over`
+                                     : `${v.cause || "emergency"}: pull over`;
   } else if (v.mode === "driving") {
     cmd.textContent = "0 normal"; cmd.className = "v-big normal";
     $("vCmdWhy").textContent = "repeated every 100 ms (keep-alive)";
   } else {
     cmd.textContent = "none"; cmd.className = "v-big";
-    $("vCmdWhy").textContent = "press Start driving";
+    $("vCmdWhy").textContent = cloud || (v.robot && v.robot.state === "IDLE")
+      ? "robot waits stopped: an emergency makes it pull over" : "press Start driving";
   }
 
   const r = v.robot;
@@ -164,9 +171,11 @@ function onVehicle(v) {
   }
 
   const state = r ? r.state : null;
-  $("vStart").disabled = !(v.mode === "idle" && state === "IDLE");
+  $("vStart").disabled = cloud || !(v.mode === "idle" && state === "IDLE");
   $("vCancel").disabled = v.mode !== "warning";
-  $("vReset").disabled = state !== "PARKED";
+  const pullingOver = ["WARN", "CHECK", "MOVE", "STRAIGHTEN", "STOP_IN_LANE"].includes(state);
+  // parked: reset the car; alarm the car did not act on: clear it so the next one is handled
+  $("vReset").disabled = !(state === "PARKED" || (v.mode === "emergency" && !pullingOver));
   if (v.mode !== "warning") $("vCancel").classList.remove("holding");
   $("vehicle").className = `vehicle panel ${v.mode === "warning" ? "v-warning" : v.mode === "emergency" ? "v-emergency" : ""}`;
 }

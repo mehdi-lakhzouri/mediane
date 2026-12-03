@@ -89,6 +89,23 @@ class CarStatus {
     faults: (json['faults'] as num?)?.toInt() ?? 0,
   );
 
+  /// The same state as reported to the backend (GET mobile/car).
+  factory fromApi(Map<String, Object?> json, {required bool online}) {
+    final state = json['state'] as String? ?? '';
+    return CarStatus(
+      // OFFLINE: the gateway reports but the drive unit does not answer
+      online: online && state != 'OFFLINE',
+      state: state == 'OFFLINE' ? '' : state,
+      speed: (json['speed'] as num?)?.toInt() ?? 0,
+      steering: (json['steer'] as num?)?.toInt() ?? 90,
+      frontMm: (json['front'] as num?)?.toInt() ?? 0,
+      rightMm: (json['right'] as num?)?.toInt() ?? 0,
+      rearMm: (json['rear'] as num?)?.toInt() ?? 0,
+      sensorLink: json['link'] as bool? ?? false,
+      faults: (json['faults'] as num?)?.toInt() ?? 0,
+    );
+  }
+
   final bool online;
   final String state;
   final int speed;

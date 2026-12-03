@@ -51,7 +51,8 @@ async def lifespan(app):
         print(f"   {i['model']:8s} {', '.join(i['files'])}")
     gateway = app.state.gateway = DashboardGateway(config, broadcast, manifest=manifest)
     await gateway.start()
-    robot = app.state.robot = RobotLink(broadcast)
+    cloud = config if config.get('serial') and config.get('secret') else None
+    robot = app.state.robot = RobotLink(broadcast, cloud=cloud)
     robot.start()
     print(f"Robot link: {robot.selected} (can be changed on the page)")
 
