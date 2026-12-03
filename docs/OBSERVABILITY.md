@@ -238,21 +238,6 @@ docker compose -f compose.prod.yaml -f compose.observability.yaml --env-file .en
   --annotation=summary="Test alert" --alertmanager.url=http://127.0.0.1:9093
 ```
 
-### AI service
-
-With `AI_ENABLED=true` (and `AI_IMAGE`), `deploy.sh` adds
-[`deploy/compose.ai.yaml`](../deploy/compose.ai.yaml) and writes
-`monitoring-targets/ai.yml`, so Prometheus scrapes `ai:8000` only while the service
-is deployed. The research console is on the VPS loopback:
-
-```bash
-ssh -N -L 8100:127.0.0.1:8100 ubuntu@197.5.133.38   # then http://127.0.0.1:8100
-```
-
-Press **Play** there to run the scenarios; the AI dashboard fills with inference,
-scores and detections. The image is built from `AI module/dashboard_ai_models/Dockerfile`
-and published by the Containers workflow as `cabinguard-ai`.
-
 ### Configuration changes
 
 The Prometheus, Alertmanager, Loki, Alloy and blackbox configurations are mounted
@@ -291,9 +276,8 @@ bash deploy.sh
 
 ## Not covered yet
 
-- The AI service runs on simulated signals in production: its image holds no
-  dataset (NeuroFace is licensed) and no gateway configuration, so its detections
-  are never sent to the API ("Détections des boîtiers stockées" stays empty).
+- The AI service is not deployed on the VPS: it runs on a developer machine,
+  where the local stack scrapes and alerts on it (`job="ai"`).
 - The production web console is only probed from outside; Vercel's own logs and
   analytics stay in Vercel (a log drain to Loki needs a Pro plan).
 - Per-container CPU and memory (no cAdvisor, see above).

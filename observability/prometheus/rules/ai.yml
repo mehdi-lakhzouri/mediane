@@ -1,4 +1,4 @@
-# Python AI pipeline (job="ai"). Inactive in production until the service is deployed there.
+# Python AI pipeline (job="ai"), local stack only: the service is not deployed on the VPS.
 groups:
   - name: ai
     rules:

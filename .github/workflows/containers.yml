@@ -18,7 +18,6 @@ on:
     paths: &paths
       - backend/**
       - frontend/**
-      - AI module/dashboard_ai_models/**
       - .github/workflows/containers.yml
   push:
     branches: [main]
@@ -87,10 +86,6 @@ jobs:
           - name: web
             context: frontend
             file: frontend/apps/web/Dockerfile
-            target: runtime
-          - name: ai
-            context: AI module/dashboard_ai_models
-            file: AI module/dashboard_ai_models/Dockerfile
             target: runtime
     env:
       IMAGE: ghcr.io/${{ github.repository_owner }}/cabinguard-${{ matrix.name }}
