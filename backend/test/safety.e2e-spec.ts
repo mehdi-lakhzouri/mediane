@@ -388,6 +388,39 @@ describe('Safety (e2e)', () => {
       ).expect(200);
       expect(dataOf<Device[]>(list).map((d) => d.id)).toEqual([unit.id]);
     });
+
+    it('assigns a unit to a driver still invited, never to a suspended one', async () => {
+      const [invited, suspended] = await Promise.all(
+        (['INVITED', 'SUSPENDED'] as const).map((status) =>
+          prisma.user.create({
+            data: {
+              email: `safety-${status.toLowerCase()}-${stamp}@cabinguard.test`,
+              passwordHash: 'not-a-usable-hash',
+              role: 'DRIVER',
+              status,
+              firstName: 'Nour',
+              lastName: status,
+            },
+          }),
+        ),
+      );
+      createdIds.push(invited.id, suspended.id);
+      const fresh = await registerUnit('INV');
+
+      const refused = await asAdmin('post', `/admin/devices/${fresh.id}/pair`)
+        .send({ userId: suspended.id })
+        .expect(422);
+      expect(codeOf(refused)).toBe('DEVICE_PAIRING_INVALID');
+
+      const paired = await asAdmin('post', `/admin/devices/${fresh.id}/pair`)
+        .send({ userId: invited.id })
+        .expect(200);
+      expect(dataOf<Device>(paired)).toMatchObject({
+        pairedUserId: invited.id,
+        setup: 'NETWORK_PENDING',
+      });
+      await asAdmin('post', `/admin/devices/${fresh.id}/unpair`).expect(200);
+    });
   });
 
   // --- signed device requests ------------------------------------------------

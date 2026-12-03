@@ -39,6 +39,7 @@ import {
   type DeviceWithSecret,
 } from "../../../lib/api/admin-devices";
 import { listUsers, type AdminUser } from "../../../lib/api/admin-users";
+import { apiBaseUrl } from "../../../lib/api/client";
 import { useErrorText } from "../../../lib/i18n/api-errors";
 import { useMessages } from "../../../lib/i18n/locale-provider";
 import {
@@ -51,7 +52,9 @@ import { deviceAdminMessages } from "./device-admin.messages";
 
 /** Accounts the API accepts as a unit's driver (see DevicesService.pair). */
 const ASSIGNABLE = new Set([
+  "INVITED",
   "PASSWORD_CHANGE_REQUIRED",
+  "MFA_SETUP_REQUIRED",
   "PROFILE_SETUP_REQUIRED",
   "ACTIVE",
 ]);
@@ -162,6 +165,136 @@ function FormError({ message }: { message: string | null }) {
   );
 }
 
+/**
+ * Serial number input with its "Generate" button. Submitted as `serialNumber`
+ * with the surrounding form; `onBusyChange` reports a generation in flight.
+ */
+export function SerialField({
+  id,
+  disabled,
+  onBusyChange,
+  onError,
+}: {
+  id: string;
+  disabled: boolean;
+  onBusyChange: (busy: boolean) => void;
+  onError: (message: string | null) => void;
+}) {
+  const t = useMessages(deviceAdminMessages).register;
+  const errorText = useErrorText();
+  const [serialNumber, setSerialNumber] = useState("");
+  const [serialInvalid, setSerialInvalid] = useState(false);
+  const [serialAvailable, setSerialAvailable] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const generationRequest = useRef<ReturnType<
+    typeof suggestDeviceSerial
+  > | null>(null);
+
+  // A dialog closed mid-generation must not apply the late answer.
+  useEffect(() => () => void (generationRequest.current = null), []);
+
+  async function generateSerial() {
+    if (disabled || generationRequest.current) return;
+    onError(null);
+    setGenerating(true);
+    onBusyChange(true);
+    setSerialAvailable(false);
+    const request = suggestDeviceSerial();
+    generationRequest.current = request;
+    try {
+      const { serialNumber } = await request;
+      if (generationRequest.current !== request) return;
+      setSerialNumber(serialNumber);
+      setSerialInvalid(false);
+      setSerialAvailable(true);
+    } catch (err) {
+      if (generationRequest.current === request) {
+        onError(errorText.message(err, t.serialGenerationFailed));
+      }
+    } finally {
+      if (generationRequest.current === request) {
+        generationRequest.current = null;
+        setGenerating(false);
+        onBusyChange(false);
+      }
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor={id}>{t.serial}</Label>
+      <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-1">
+          <Tag
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-3.5 z-10 size-[17px] -translate-y-1/2 text-[#7787a4]"
+            strokeWidth={1.8}
+          />
+          <Input
+            id={id}
+            name="serialNumber"
+            required
+            pattern="[A-Z]{2}-[0-9]{3}"
+            value={serialNumber}
+            onChange={(event) => {
+              const value = event.currentTarget.value
+                .trim()
+                .replace(/[a-z]/g, (letter) => letter.toUpperCase());
+              setSerialNumber(
+                value.replace(/^([A-Z]{2})\s*-?\s*([0-9]+)$/, "$1-$2"),
+              );
+              setSerialInvalid(false);
+              setSerialAvailable(false);
+            }}
+            onBlur={(event) => {
+              const input = event.currentTarget;
+              if (input.value) setSerialInvalid(!input.validity.valid);
+            }}
+            onInvalid={() => setSerialInvalid(true)}
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            placeholder={t.serialPlaceholder}
+            disabled={disabled}
+            readOnly={generating}
+            aria-invalid={serialInvalid || undefined}
+            aria-describedby={`${id}-hint`}
+            className="h-11 rounded-[9px] pl-10 font-mono"
+          />
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={generateSerial}
+          disabled={disabled || generating}
+          className="h-11 shrink-0 rounded-[9px]"
+        >
+          {generating && (
+            <LoaderCircle aria-hidden="true" className="animate-spin" />
+          )}
+          {t.generateSerial}
+        </Button>
+      </div>
+      <p
+        id={`${id}-hint`}
+        aria-live="polite"
+        className={cn(
+          "text-[12px]",
+          serialInvalid ? "text-danger-strong" : "text-muted-foreground",
+        )}
+      >
+        {generating
+          ? t.checkingSerial
+          : serialInvalid
+            ? t.serialInvalid
+            : serialAvailable
+              ? t.serialAvailable(serialNumber)
+              : t.serialHint}
+      </p>
+    </div>
+  );
+}
+
 export function RegisterDeviceDialog({
   open,
   onOpenChange,
@@ -174,73 +307,32 @@ export function RegisterDeviceDialog({
   const t = useMessages(deviceAdminMessages).register;
   const errorText = useErrorText();
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [serialNumber, setSerialNumber] = useState("");
-  const [serialInvalid, setSerialInvalid] = useState(false);
-  const [serialAvailable, setSerialAvailable] = useState(false);
   const [generating, setGenerating] = useState(false);
-  const generationRequest = useRef<ReturnType<
-    typeof suggestDeviceSerial
-  > | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   function close(next: boolean) {
     if (submitting) return;
     if (!next) {
       setError(null);
-      setSerialNumber("");
-      setSerialInvalid(false);
-      setSerialAvailable(false);
-      generationRequest.current = null;
       setGenerating(false);
     }
     onOpenChange(next);
   }
 
-  async function generateSerial() {
-    if (submitting || generationRequest.current) return;
-    setError(null);
-    setGenerating(true);
-    setSerialAvailable(false);
-    const request = suggestDeviceSerial();
-    generationRequest.current = request;
-    try {
-      const { serialNumber } = await request;
-      if (generationRequest.current !== request) return;
-      setSerialNumber(serialNumber);
-      setSerialInvalid(false);
-      setSerialAvailable(true);
-    } catch (err) {
-      if (generationRequest.current === request) {
-        setError(errorText.message(err, t.serialGenerationFailed));
-      }
-    } finally {
-      if (generationRequest.current === request) {
-        generationRequest.current = null;
-        setGenerating(false);
-      }
-    }
-  }
-
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting || generationRequest.current) return;
-    const form = event.currentTarget;
-    const data = new FormData(form);
+    if (submitting || generating) return;
+    const data = new FormData(event.currentTarget);
     setSubmitting(true);
     setError(null);
     try {
       const result = await registerDevice({
-        serialNumber,
+        serialNumber: String(data.get("serialNumber") ?? ""),
         label: String(data.get("label") ?? "").trim(),
       });
-      form.reset();
-      setSerialNumber("");
-      setSerialInvalid(false);
-      setSerialAvailable(false);
       onOpenChange(false);
       onRegistered(result);
     } catch (err) {
-      setSerialAvailable(false);
       setError(errorText.message(err, t.failed));
     } finally {
       setSubmitting(false);
@@ -253,79 +345,12 @@ export function RegisterDeviceDialog({
         <form method="post" onSubmit={handleSubmit}>
           <DialogIntro icon={Cpu} title={t.title} description={t.description} />
           <div className="flex flex-col gap-5 px-7 pt-1 pb-7">
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="device-serial">{t.serial}</Label>
-              <div className="flex items-center gap-2">
-                <div className="relative min-w-0 flex-1">
-                  <Tag
-                    aria-hidden="true"
-                    className="pointer-events-none absolute top-1/2 left-3.5 z-10 size-[17px] -translate-y-1/2 text-[#7787a4]"
-                    strokeWidth={1.8}
-                  />
-                  <Input
-                    id="device-serial"
-                    name="serialNumber"
-                    required
-                    pattern="[A-Z]{2}-[0-9]{3}"
-                    value={serialNumber}
-                    onChange={(event) => {
-                      const value = event.currentTarget.value
-                        .trim()
-                        .replace(/[a-z]/g, (letter) => letter.toUpperCase());
-                      setSerialNumber(
-                        value.replace(/^([A-Z]{2})\s*-?\s*([0-9]+)$/, "$1-$2"),
-                      );
-                      setSerialInvalid(false);
-                      setSerialAvailable(false);
-                    }}
-                    onBlur={(event) => {
-                      const input = event.currentTarget;
-                      if (input.value) setSerialInvalid(!input.validity.valid);
-                    }}
-                    onInvalid={() => setSerialInvalid(true)}
-                    autoComplete="off"
-                    autoCapitalize="characters"
-                    spellCheck={false}
-                    placeholder={t.serialPlaceholder}
-                    disabled={submitting}
-                    readOnly={generating}
-                    aria-invalid={serialInvalid || undefined}
-                    aria-describedby="device-serial-hint"
-                    className="h-11 rounded-[9px] pl-10 font-mono"
-                  />
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={generateSerial}
-                  disabled={submitting || generating}
-                  className="h-11 shrink-0 rounded-[9px]"
-                >
-                  {generating && (
-                    <LoaderCircle aria-hidden="true" className="animate-spin" />
-                  )}
-                  {t.generateSerial}
-                </Button>
-              </div>
-              <p
-                id="device-serial-hint"
-                aria-live="polite"
-                className={cn(
-                  "text-[12px]",
-                  serialInvalid
-                    ? "text-danger-strong"
-                    : "text-muted-foreground",
-                )}
-              >
-                {generating
-                  ? t.checkingSerial
-                  : serialInvalid
-                    ? t.serialInvalid
-                    : serialAvailable
-                      ? t.serialAvailable(serialNumber)
-                      : t.serialHint}
-              </p>
-            </div>
+            <SerialField
+              id="device-serial"
+              disabled={submitting}
+              onBusyChange={setGenerating}
+              onError={setError}
+            />
             <div className="flex flex-col gap-2">
               <Label htmlFor="device-label">{t.label}</Label>
               <Input
@@ -365,24 +390,37 @@ export function RegisterDeviceDialog({
   );
 }
 
+/** A secret just issued, and the driver the unit was assigned to, if any. */
+export interface IssuedSecret {
+  serialNumber: string;
+  secret: string;
+  driverName?: string;
+}
+
 /** Shows a freshly issued secret once, with what to do with it. */
 export function SecretDialog({
   issued,
   onClose,
 }: {
-  issued: { serialNumber: string; secret: string } | null;
+  issued: IssuedSecret | null;
   onClose: () => void;
 }) {
   const t = useMessages(deviceAdminMessages).secret;
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"secret" | "command" | null>(null);
 
-  useEffect(() => setCopied(false), [issued]);
+  useEffect(() => setCopied(null), [issued]);
 
-  async function copy() {
-    if (!issued) return;
+  // Adds the unit to the AI dashboard's driver list (gateway/configure.py).
+  const command = issued?.driverName
+    ? `python -m gateway.configure --api ${apiBaseUrl()} --serial ${issued.serialNumber} --driver "${issued.driverName.replace(/"/g, "")}"`
+    : null;
+
+  async function copy(what: "secret" | "command") {
+    const text = what === "secret" ? issued?.secret : command;
+    if (!text) return;
     try {
-      await navigator.clipboard.writeText(issued.secret);
-      setCopied(true);
+      await navigator.clipboard.writeText(text);
+      setCopied(what);
     } catch {
       // The value stays selectable on screen.
     }
@@ -418,18 +456,44 @@ export function SecretDialog({
             <Button
               type="button"
               variant="outline"
-              onClick={() => void copy()}
+              onClick={() => void copy("secret")}
               className="h-auto min-h-11 shrink-0 rounded-[10px] px-4"
               aria-live="polite"
             >
-              {copied ? <CheckCircle2 /> : <Copy />}
-              {copied ? t.copied : t.copy}
+              {copied === "secret" ? <CheckCircle2 /> : <Copy />}
+              {copied === "secret" ? t.copied : t.copy}
             </Button>
           </div>
+          {command && (
+            <div className="flex flex-col gap-2">
+              <p className="text-[13px] font-semibold">{t.dashboardTitle}</p>
+              <p className="text-[13px] leading-relaxed text-muted-foreground">
+                {t.dashboardHint(issued?.driverName ?? "")}
+              </p>
+              <div className="flex items-stretch gap-2">
+                <code
+                  translate="no"
+                  className="min-w-0 flex-1 rounded-[10px] border border-[#cfdaed] bg-[#f7f9fd] px-4 py-3 font-mono text-[12.5px] break-all select-all"
+                >
+                  {command}
+                </code>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void copy("command")}
+                  className="h-auto min-h-11 shrink-0 rounded-[10px] px-4"
+                  aria-live="polite"
+                >
+                  {copied === "command" ? <CheckCircle2 /> : <Copy />}
+                  {copied === "command" ? t.copied : t.copy}
+                </Button>
+              </div>
+            </div>
+          )}
           <div>
             <p className="text-[13px] font-semibold">{t.stepsTitle}</p>
             <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-[13px] leading-relaxed text-muted-foreground">
-              {t.steps.map((step) => (
+              {(command ? t.stepsAssigned : t.steps).map((step) => (
                 <li key={step} className="[overflow-wrap:anywhere]">
                   {step}
                 </li>
