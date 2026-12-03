@@ -1,5 +1,14 @@
-import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Req,
+  Res,
+} from '@nestjs/common';
+import { ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Request, Response } from 'express';
 import type { ClientContext } from '../../../common/application/client-context';
 import { ClientInfo } from '../../../common/http/decorators/client-context.decorator';
 import {
@@ -11,8 +20,13 @@ import {
   DeviceCredential,
 } from '../../devices/domain/device';
 import {
+  REPLY_SIGNATURE_HEADER,
+  signCarReply,
+} from '../../devices/domain/device-signature';
+import {
   CurrentDevice,
   DeviceAuth,
+  replySignature,
 } from '../../devices/presentation/device-auth.guard';
 import {
   RateLimit,
@@ -42,12 +56,27 @@ export class CarGatewayController {
     description: 'Signed with the car key, not the unit secret.',
   })
   @ApiEnvelopeResponse(CarReportReceiptResponse)
-  report(
+  @ApiHeader({
+    name: REPLY_SIGNATURE_HEADER,
+    description:
+      'Response header: HMAC of the command bound to the report nonce (signCarReply).',
+  })
+  async report(
     @CurrentDevice() device: AuthenticatedDevice,
     @Body() dto: CarStatusReportDto,
     @ClientInfo() client: ClientContext,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<CarReportReceiptResponse> {
     const { ack, ...report } = dto;
-    return this.cars.report(device.id, report, ack, client);
+    const receipt = await this.cars.report(device.id, report, ack, client);
+    // The car only forwards a command whose reply signature checks out.
+    res.setHeader(
+      REPLY_SIGNATURE_HEADER,
+      replySignature(req, (key, nonce) =>
+        signCarReply(key, nonce, receipt.command),
+      ),
+    );
+    return receipt;
   }
 }

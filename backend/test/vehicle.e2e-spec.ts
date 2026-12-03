@@ -8,7 +8,11 @@ import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/bootstrap/configure-app';
 import { PrismaService } from '../src/infrastructure/prisma/prisma.service';
 import { DevicesService } from '../src/modules/devices/application/devices.service';
-import { deriveCarKey } from '../src/modules/devices/domain/device-signature';
+import {
+  deriveCarKey,
+  REPLY_SIGNATURE_HEADER,
+  signCarReply,
+} from '../src/modules/devices/domain/device-signature';
 import { DeviceSecretCipher } from '../src/modules/devices/infrastructure/device-secret.cipher';
 import { PasswordHasher } from '../src/modules/security/application/password-hasher';
 import { deviceRequest, type TestUnit } from './utils/device-signing';
@@ -329,6 +333,52 @@ describe('Vehicle (e2e)', () => {
     });
     const view = await mobile('/mobile/car').expect(200);
     expect(dataOf<{ timeline: unknown[] }>(view).timeline).toEqual([]);
+  });
+
+  it('signs every reply to the car with the key and nonce of its report', async () => {
+    const carKey = Buffer.from(car.secret, 'base64url');
+    const idle = randomBytes(16).toString('base64url');
+    const quiet = await deviceRequest(
+      server,
+      car,
+      `${API}/device/car/status`,
+      report('IDLE'),
+      { nonce: idle },
+    ).expect(200);
+    expect(quiet.headers[REPLY_SIGNATURE_HEADER]).toBe(
+      signCarReply(carKey, idle, null),
+    );
+
+    const queued = await deviceRequest(
+      server,
+      unit,
+      `${API}/device/car/commands`,
+      { kind: 'RESET' },
+    ).expect(200);
+    const command = dataOf<{ id: string; kind: string }>(queued);
+    const nonce = randomBytes(16).toString('base64url');
+    const collected = await deviceRequest(
+      server,
+      car,
+      `${API}/device/car/status`,
+      report('IDLE'),
+      { nonce },
+    ).expect(200);
+    const signature = collected.headers[REPLY_SIGNATURE_HEADER];
+    expect(signature).toBe(
+      signCarReply(carKey, nonce, { id: command.id, kind: 'RESET' }),
+    );
+    // Bound to this report: the same reply under another nonce is refused.
+    expect(signature).not.toBe(
+      signCarReply(carKey, idle, { id: command.id, kind: 'RESET' }),
+    );
+
+    await deviceRequest(
+      server,
+      car,
+      `${API}/device/car/status`,
+      report('IDLE', command.id),
+    ).expect(200);
   });
 
   it('keeps at most one pending command per car in the database', async () => {

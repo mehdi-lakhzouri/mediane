@@ -50,6 +50,18 @@ Mobile app ◀── GET /mobile/car (every 2 s) ──────┘  + push "
 
 A car taken apart can therefore not report medical events, send heartbeats or queue commands. The key is one-way, so it does not reveal the unit's secret.
 
+**Transport (firmware 1.2.0).**
+
+- **HTTPS only.** The car refuses an `http://` API at provisioning and at start-up. The server is checked against the stored root (ISRG Root X1, plus X2 when the computer has it) and its host name. Only a bench build compiled with `CLOUD_ALLOW_HTTP` may reach a development API on a private address. In production the API also refuses device requests that did not come over HTTPS (`HTTPS_REQUIRED`).
+- **Signed replies.** Each answer to `POST /device/car/status` carries `x-reply-signature = HMAC(car key, "cabinguard/car-reply/v1\n<report nonce>\n<command id or ->\n<kind or ->")`. The car forwards a command only when it checks out, so even something past TLS cannot stop the car or replay an old command. Update the backend before flashing 1.2.0: an older backend sends no signature and the car would ignore its commands.
+- **Clock.** Requests are signed with the time (±300 s accepted). NTP sets it (three servers). With no NTP answer after 20 s, the car reads the `Date` of `GET /api/v1/health` over verified HTTPS. Any answer more than 60 s off corrects the clock.
+- **Backoff.** Errors retry after 3 s, doubling up to 60 s with ±20 % jitter. A 429 waits its `Retry-After` (up to 5 min).
+- **Rate limits.** Per IP before authentication (600/min), per car after it (120/min), and an address with 20 bad signatures in 5 min is refused for 15 min.
+- **Reboots.** The last forwarded command id is kept in flash, so a reboot never forwards the same command twice.
+- **Bench test.** `firmware/test_tls` checks on the board that wrong host names, unknown authorities and expired or not-yet-valid certificates are refused.
+
+**Let's Encrypt roots.** The API's certificate now comes from the `YE1` intermediate under ISRG Root YE, sent cross-signed by Root X2, itself cross-signed by Root X1. Trusting X1 is enough today. When Let's Encrypt stops sending these cross-signatures, provision the cars again with the new roots (`--ca-file`, at most about 3900 bytes, so two RSA or several ECDSA roots).
+
 **Rotation and revocation.** Rotating the unit's secret (admin console) rotates the car key: run `provision_car.py` again. Revoking the unit stops the car's reports too.
 
 **Audit trail.** `audit_log`, category Safety, actor `DEVICE`:

@@ -31,6 +31,13 @@ export interface IncomingDeviceRequest {
   credential?: DeviceCredential;
 }
 
+export interface VerifiedDeviceRequest {
+  device: AuthenticatedDevice;
+  /** Key the request was signed with (unit secret or car key). */
+  key: Buffer;
+  nonce: string;
+}
+
 /**
  * Verifies a signed device request: known active unit, fresh timestamp,
  * valid HMAC with the key the route accepts (unit or car), nonce never seen
@@ -54,6 +61,17 @@ export class DeviceAuthenticator {
     request: IncomingDeviceRequest,
     now = new Date(),
   ): Promise<AuthenticatedDevice> {
+    return (await this.verify(request, now)).device;
+  }
+
+  /**
+   * Same checks, and also returns the key the request was signed with and
+   * its nonce, to sign the reply. The key never leaves the request.
+   */
+  async verify(
+    request: IncomingDeviceRequest,
+    now = new Date(),
+  ): Promise<VerifiedDeviceRequest> {
     const serial = request.header(DeviceHeaders.SERIAL);
     const timestamp = request.header(DeviceHeaders.TIMESTAMP);
     const nonce = request.header(DeviceHeaders.NONCE);
@@ -112,9 +130,13 @@ export class DeviceAuthenticator {
     }
 
     return {
-      id: device.id,
-      serialNumber: device.serialNumber,
-      pairedUserId: device.pairedUserId,
+      device: {
+        id: device.id,
+        serialNumber: device.serialNumber,
+        pairedUserId: device.pairedUserId,
+      },
+      key: secret,
+      nonce,
     };
   }
 

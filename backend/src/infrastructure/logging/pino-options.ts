@@ -23,6 +23,7 @@ function redactPaths(): string[] {
     'req.headers.authorization',
     'req.headers.cookie',
     'req.headers["x-csrf-token"]',
+    'req.headers["x-device-signature"]',
     'res.headers["set-cookie"]',
     ...fieldPaths,
   ];

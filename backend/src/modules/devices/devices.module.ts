@@ -4,6 +4,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { UsersModule } from '../users/users.module';
 import { DeviceHealthMonitor } from './application/device-health.monitor';
 import { DeviceAuthenticator } from './application/device-authenticator';
+import { DeviceRateLimiter } from './application/device-rate-limiter';
 import { DevicesService } from './application/devices.service';
 import { DeviceRepository } from './domain/device.repository';
 import { DeviceMetricsCollector } from './infrastructure/device-metrics.collector';
@@ -24,6 +25,7 @@ import { DeviceController } from './presentation/device.controller';
     DevicesService,
     DeviceAuthenticator,
     DeviceAuthGuard,
+    DeviceRateLimiter,
     DeviceHealthMonitor,
     DeviceSecretCipher,
     DeviceMetricsCollector,
@@ -34,6 +36,7 @@ import { DeviceController } from './presentation/device.controller';
     DeviceHealthMonitor,
     DeviceAuthenticator,
     DeviceAuthGuard,
+    DeviceRateLimiter,
     DeviceRepository,
   ],
 })

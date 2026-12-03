@@ -21,6 +21,10 @@ export interface SignOptions {
   sentBody?: string;
   /** Signs with this secret instead of the unit's. */
   secret?: string;
+  /** Signs this path but sends to `path` (tamper tests). */
+  signedPath?: string;
+  /** Signs this method but sends `method` (tamper tests). */
+  signedMethod?: 'GET' | 'POST';
 }
 
 /** Sends a request exactly as an in-cabin unit would: signed raw JSON. */
@@ -37,8 +41,8 @@ export function deviceRequest(
   const signature = signRequest(
     Buffer.from(options.secret ?? unit.secret, 'base64url'),
     {
-      method: options.method ?? 'POST',
-      path,
+      method: options.signedMethod ?? options.method ?? 'POST',
+      path: options.signedPath ?? path,
       timestamp,
       nonce,
       body: Buffer.from(body),

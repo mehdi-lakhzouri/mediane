@@ -14,7 +14,15 @@
 	header -Server
 	log {
 		output stdout
-		format json
+		# Caddy already hides Authorization and Cookie. Device signatures and
+		# nonces are single-use, but they have no business in access logs.
+		format filter {
+			wrap json
+			fields {
+				request>headers>X-Device-Signature delete
+				request>headers>X-Device-Nonce delete
+			}
+		}
 	}
 }
 
@@ -22,6 +30,11 @@
 	import common
 	request_body {
 		max_size 10MB
+	}
+	# Cabin units and cars send small JSON: refuse anything bigger before it
+	# reaches the API (signature checks read the whole body).
+	request_body /api/v1/device/* {
+		max_size 64KB
 	}
 	# Metrics are never public: the API serves them on a separate internal
 	# port that is not proxied. Refuse the path here as well.

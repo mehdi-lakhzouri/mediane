@@ -4,7 +4,7 @@
 |---|---|---|
 | `sensor_ecu/` | Sensor / Gateway ECU | 3 ultrasonic sensors, Bluetooth setup from the app, USB link to the dashboard, WiFi link to the backend (`cloud_link.h`) |
 | `drive_ecu/` | Drive ECU | motors, steering, pull-over state machine; only talks to the gateway over encrypted ESP-NOW |
-| `test_*/` | either | bench tests for one part (ESP-NOW, motor, sensors, pull-over) |
+| `test_*/` | either | bench tests for one part (ESP-NOW, motor, sensors, pull-over, TLS) |
 
 Arduino IDE or `arduino-cli`, ESP32 core 3.2.0, board **ESP32 Dev Module**.
 `sensor_ecu` needs **Tools → Partition Scheme → Huge APP (3MB No OTA)** (Bluetooth + WiFi do not fit in the default one).
