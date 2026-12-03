@@ -34,11 +34,13 @@ class EventDetailScreen extends ConsumerWidget {
       body: switch (event) {
         AsyncData(:final value) => ContentPage(
           entranceKey: true,
+          critical: true,
           title: SafetyCopy.eventTitle(value.type),
           onBack: back,
           children: _content(context, value),
         ),
         AsyncError(:final error) => ContentPage(
+          critical: true,
           title: 'Event',
           onBack: back,
           children: [
@@ -53,6 +55,7 @@ class EventDetailScreen extends ConsumerWidget {
           ],
         ),
         _ => ContentPage(
+          critical: true,
           title: 'Event',
           onBack: back,
           children: const [

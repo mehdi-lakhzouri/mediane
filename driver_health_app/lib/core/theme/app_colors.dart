@@ -8,6 +8,9 @@ abstract final class AppColors {
   static const cyan = Color(0xFF16D9FF);
   static const mint = Color(0xFF2EE6B8);
   static const coral = Color(0xFFFF626B);
+
+  /// Hazard lights: a car pulling over, a setting saved but not usable yet.
+  static const amber = Color(0xFFFFB020);
   static const ice = Color(0xFFEAF4FF);
   static const slate = Color(0xFF9EB3CC);
 }

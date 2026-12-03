@@ -9,6 +9,7 @@ class SurfaceCard extends StatelessWidget {
     required this.child,
     this.onTap,
     this.highlighted = false,
+    this.accent = AppColors.cyan,
     this.padding = const EdgeInsets.all(16),
     super.key,
   });
@@ -16,6 +17,9 @@ class SurfaceCard extends StatelessWidget {
   final Widget child;
   final VoidCallback? onTap;
   final bool highlighted;
+
+  /// Border colour; brighter when [highlighted].
+  final Color accent;
   final EdgeInsetsGeometry padding;
 
   @override
@@ -25,7 +29,7 @@ class SurfaceCard extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(22),
         side: BorderSide(
-          color: AppColors.cyan.withValues(alpha: highlighted ? 0.7 : 0.28),
+          color: accent.withValues(alpha: highlighted ? 0.7 : 0.28),
           width: highlighted ? 1.5 : 1,
         ),
       ),

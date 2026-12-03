@@ -4,8 +4,24 @@ import { API_URL } from "../../support/env";
 test("the console sends a visitor without a session to sign in", async ({
   page,
 }) => {
+  const authCalls: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith("/api/v1/auth/") && request.method() !== "OPTIONS") {
+      authCalls.push(pathname);
+    }
+  });
+
   await page.goto("/dashboard");
-  await page.waitForURL("**/sign-in");
+  await expect(page).toHaveURL(/\/sign-in$/);
+  await expect(page.locator("#email")).toBeVisible();
+  expect(authCalls.filter((path) => path.endsWith("/auth/me"))).toHaveLength(1);
+  expect(
+    authCalls.filter((path) => path.endsWith("/auth/csrf")).length,
+  ).toBeLessThanOrEqual(1);
+  expect(
+    authCalls.filter((path) => path.endsWith("/auth/refresh")).length,
+  ).toBeLessThanOrEqual(1);
 });
 
 test("the API refuses an anonymous call to an admin route", async ({

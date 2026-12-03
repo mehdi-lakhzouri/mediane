@@ -491,7 +491,7 @@ describe('Safety (e2e)', () => {
       );
     });
 
-    it('opens a critical incident with a 30 s countdown, idempotently', async () => {
+    it('opens a critical incident with a 20 s countdown, idempotently', async () => {
       const payload = {
         clientEventId: `stroke-${stamp}`,
         type: 'STROKE',
@@ -510,8 +510,8 @@ describe('Safety (e2e)', () => {
       expect(first.incidentStatus).toBe('AWAITING_RESPONSE');
       const countdown =
         (new Date(first.respondBy!).getTime() - Date.now()) / 1000;
-      expect(countdown).toBeGreaterThan(25);
-      expect(countdown).toBeLessThanOrEqual(30);
+      expect(countdown).toBeGreaterThan(15);
+      expect(countdown).toBeLessThanOrEqual(20);
 
       const replay = dataOf<Receipt>(
         await deviceRequest(
@@ -635,7 +635,7 @@ describe('Safety (e2e)', () => {
   describe('escalation', () => {
     let incidentId: string;
 
-    it('escalates an unanswered urgent incident after 60 s and alerts everyone', async () => {
+    it('escalates an unanswered urgent incident after 20 s and alerts everyone', async () => {
       const receipt = dataOf<Receipt>(
         await report('HEART_RHYTHM', {
           location: { latitude: 36.8065, longitude: 10.1815, accuracyM: 8 },
@@ -644,12 +644,12 @@ describe('Safety (e2e)', () => {
       incidentId = receipt.incidentId!;
       expect(receipt.incidentStatus).toBe('AWAITING_RESPONSE');
 
-      await escalation.runOnce(later(30));
+      await escalation.runOnce(later(10));
       expect((await activeOf('amira'))!.incident.status).toBe(
         'AWAITING_RESPONSE',
       );
 
-      await escalation.runOnce(later(61));
+      await escalation.runOnce(later(21));
       const detail = (await activeOf('amira'))!;
       expect(detail.incident.status).toBe('ESCALATED');
       expect(detail.timeline.map((t) => t.kind)).toEqual([

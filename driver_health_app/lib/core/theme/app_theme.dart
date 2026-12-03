@@ -1,5 +1,6 @@
 import 'package:animations/animations.dart';
 import 'package:driver_health_app/core/theme/app_colors.dart';
+import 'package:driver_health_app/core/theme/app_typography.dart';
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
@@ -18,12 +19,14 @@ abstract final class AppTheme {
       surface: isDark ? AppColors.navy900 : const Color(0xFFF6F9FD),
     );
     final textTheme = Typography.material2021().white.apply(
+      fontFamily: AppFonts.sans,
       bodyColor: isDark ? AppColors.ice : AppColors.navy950,
       displayColor: isDark ? Colors.white : AppColors.navy950,
     );
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: AppFonts.sans,
       // Material motion: screens slide along a shared horizontal axis while
       // cross-fading (forward and back read as moving through the app).
       // iOS keeps its native transition and its swipe-back gesture.

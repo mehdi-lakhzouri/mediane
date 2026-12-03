@@ -6,6 +6,7 @@ import 'package:driver_health_app/core/presentation/widgets/gradient_button.dart
 import 'package:driver_health_app/core/presentation/widgets/inline_message.dart';
 import 'package:driver_health_app/core/state/data_changes.dart';
 import 'package:driver_health_app/core/theme/app_colors.dart';
+import 'package:driver_health_app/core/theme/app_typography.dart';
 import 'package:driver_health_app/features/driver_profile/data/data_sources/avatar_picker.dart';
 import 'package:driver_health_app/features/driver_profile/presentation/controllers/profile_photo_controller.dart';
 import 'package:driver_health_app/features/driver_profile/presentation/controllers/profile_providers.dart';
@@ -111,11 +112,7 @@ class _PhotoBody extends ConsumerWidget {
           child: const Text(
             'Profile photo',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 30,
-              fontWeight: FontWeight.w900,
-            ),
+            style: AppType.display,
           ),
         ),
         const SizedBox(height: 6),

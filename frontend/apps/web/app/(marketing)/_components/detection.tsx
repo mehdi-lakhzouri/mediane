@@ -42,7 +42,7 @@ const messages = defineMessages({
       ok: "I’m OK",
       help: "Get help now",
       description:
-        "Demonstration: the driver is asked whether they are OK and has 30 seconds to answer before help is called.",
+        "Demonstration: the driver is asked whether they are OK and has 20 seconds to answer before help is called.",
     },
   },
   fr: {
@@ -64,7 +64,7 @@ const messages = defineMessages({
       ok: "Je vais bien",
       help: "Appeler à l’aide",
       description:
-        "Démonstration : on demande au conducteur s’il va bien ; il a 30 secondes pour répondre avant l’appel des secours.",
+        "Démonstration : on demande au conducteur s’il va bien ; il a 20 secondes pour répondre avant l’appel des secours.",
     },
   },
 });
@@ -149,12 +149,12 @@ function CountdownDemo() {
   const t = useMessages(messages).demo;
   const reduced = usePrefersReducedMotion();
   const { ref, seen } = useSeen<HTMLDivElement>(0.5);
-  const [remaining, setRemaining] = useState(30);
+  const [remaining, setRemaining] = useState(20);
   const [answered, setAnswered] = useState(false);
 
   useEffect(() => {
     if (!seen || reduced) return;
-    const controls = animate(30, 18, {
+    const controls = animate(20, 12, {
       duration: 3.2,
       ease: "linear",
       onUpdate: (value) => setRemaining(Math.ceil(value)),
@@ -167,7 +167,7 @@ function CountdownDemo() {
   const stroke = 10;
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
-  const progress = remaining / 30;
+  const progress = remaining / 20;
 
   return (
     <div

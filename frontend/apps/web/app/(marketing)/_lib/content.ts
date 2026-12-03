@@ -180,10 +180,10 @@ const en = {
   /* Detection (product facts: severity and response windows) ------------ */
 
   DETECTIONS: [
-    { icon: "heart", name: "Cardiac arrest", level: "Critical", severity: "Critical", response: "Help called after 30 s without an answer" },
-    { icon: "brain", name: "Stroke", level: "Critical", severity: "Critical", response: "Help called after 30 s without an answer" },
-    { icon: "zap", name: "Seizure", level: "Critical", severity: "Critical", response: "Help called after 30 s without an answer" },
-    { icon: "activity", name: "Heart rhythm", level: "Urgent", severity: "Urgent", response: "Help called after 60 s without an answer" },
+    { icon: "heart", name: "Cardiac arrest", level: "Critical", severity: "Critical", response: "Help called after 20 s without an answer" },
+    { icon: "brain", name: "Stroke", level: "Critical", severity: "Critical", response: "Help called after 20 s without an answer" },
+    { icon: "zap", name: "Seizure", level: "Critical", severity: "Critical", response: "Help called after 20 s without an answer" },
+    { icon: "activity", name: "Heart rhythm", level: "Urgent", severity: "Urgent", response: "Help called after 20 s without an answer" },
     { icon: "moon", name: "Drowsiness", level: "Warning", severity: "Warning", response: "In-app warning only — never escalates" },
     { icon: "hand", name: "SOS button", level: "Immediate", severity: "Immediate", response: "Hold 2 s, 5 s to cancel, then help is called" },
   ],
@@ -289,7 +289,7 @@ const en = {
       icon: "heart",
       question: "What types of driver health alerts does Mediane detect?",
       answer:
-        "The in-cabin unit reports possible cardiac arrest, stroke, seizure, irregular heart rhythm and drowsiness, and the driver can raise an SOS at any time. Critical events give the driver 30 seconds to answer, heart rhythm alerts 60 seconds, and drowsiness is a warning that never calls anyone.",
+        "The in-cabin unit reports possible cardiac arrest, stroke, seizure, irregular heart rhythm and drowsiness, and the driver can raise an SOS at any time. Critical events and heart rhythm alerts give the driver 20 seconds to answer, and drowsiness is a warning that never calls anyone.",
     },
     {
       icon: "users",
@@ -509,10 +509,10 @@ const fr: MarketingContent = {
   ],
 
   DETECTIONS: [
-    { icon: "heart", name: "Arrêt cardiaque", level: "Critical", severity: "Critique", response: "Secours appelés après 30 s sans réponse" },
-    { icon: "brain", name: "AVC", level: "Critical", severity: "Critique", response: "Secours appelés après 30 s sans réponse" },
-    { icon: "zap", name: "Crise d’épilepsie", level: "Critical", severity: "Critique", response: "Secours appelés après 30 s sans réponse" },
-    { icon: "activity", name: "Rythme cardiaque", level: "Urgent", severity: "Urgent", response: "Secours appelés après 60 s sans réponse" },
+    { icon: "heart", name: "Arrêt cardiaque", level: "Critical", severity: "Critique", response: "Secours appelés après 20 s sans réponse" },
+    { icon: "brain", name: "AVC", level: "Critical", severity: "Critique", response: "Secours appelés après 20 s sans réponse" },
+    { icon: "zap", name: "Crise d’épilepsie", level: "Critical", severity: "Critique", response: "Secours appelés après 20 s sans réponse" },
+    { icon: "activity", name: "Rythme cardiaque", level: "Urgent", severity: "Urgent", response: "Secours appelés après 20 s sans réponse" },
     { icon: "moon", name: "Somnolence", level: "Warning", severity: "Avertissement", response: "Avertissement dans l’app uniquement — jamais d’escalade" },
     { icon: "hand", name: "Bouton SOS", level: "Immediate", severity: "Immédiat", response: "Maintenir 2 s, 5 s pour annuler, puis les secours sont appelés" },
   ],
@@ -605,7 +605,7 @@ const fr: MarketingContent = {
       icon: "heart",
       question: "Quelles alertes de santé Mediane détecte-t-il ?",
       answer:
-        "Le boîtier embarqué signale les arrêts cardiaques, AVC, crises d’épilepsie, troubles du rythme cardiaque et la somnolence possibles, et le conducteur peut déclencher un SOS à tout moment. Les événements critiques laissent 30 secondes au conducteur pour répondre, les troubles du rythme 60 secondes, et la somnolence est un simple avertissement qui n’appelle personne.",
+        "Le boîtier embarqué signale les arrêts cardiaques, AVC, crises d’épilepsie, troubles du rythme cardiaque et la somnolence possibles, et le conducteur peut déclencher un SOS à tout moment. Les événements critiques et les troubles du rythme laissent 20 secondes au conducteur pour répondre, et la somnolence est un simple avertissement qui n’appelle personne.",
     },
     {
       icon: "users",

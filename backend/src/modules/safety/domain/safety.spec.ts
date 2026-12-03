@@ -10,15 +10,15 @@ import {
   SeverityPolicy,
 } from './safety';
 
-const windows = { criticalResponseSeconds: 30, urgentResponseSeconds: 60 };
+const windows = { criticalResponseSeconds: 20, urgentResponseSeconds: 20 };
 
 describe('SeverityPolicy', () => {
   it.each([
-    [MedicalEventType.CARDIAC_ARREST, MedicalEventSeverity.CRITICAL, 30],
-    [MedicalEventType.STROKE, MedicalEventSeverity.CRITICAL, 30],
-    [MedicalEventType.SEIZURE, MedicalEventSeverity.CRITICAL, 30],
-    [MedicalEventType.SOS, MedicalEventSeverity.CRITICAL, 30],
-    [MedicalEventType.HEART_RHYTHM, MedicalEventSeverity.URGENT, 60],
+    [MedicalEventType.CARDIAC_ARREST, MedicalEventSeverity.CRITICAL, 20],
+    [MedicalEventType.STROKE, MedicalEventSeverity.CRITICAL, 20],
+    [MedicalEventType.SEIZURE, MedicalEventSeverity.CRITICAL, 20],
+    [MedicalEventType.SOS, MedicalEventSeverity.CRITICAL, 20],
+    [MedicalEventType.HEART_RHYTHM, MedicalEventSeverity.URGENT, 20],
   ])('%s is %s with a %is countdown', (type, severity, seconds) => {
     expect(SeverityPolicy.severityOf(type)).toBe(severity);
     expect(SeverityPolicy.opensIncident(severity)).toBe(true);

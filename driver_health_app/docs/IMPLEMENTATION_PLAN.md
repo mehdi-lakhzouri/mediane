@@ -303,7 +303,7 @@ Resolved since: a family link opened while signed out, starting up, or locked is
 Product rules:
 
 - Events come from in-cabin units registered and paired by administrators (one unit per driver). Units sign every request with their own secret: HMAC-SHA256 over method, path, timestamp, nonce, and body hash, with a ±5 min window and single-use nonces. Secrets are AES-256-GCM encrypted at rest and bound to the device id.
-- The server decides severity from the event type. Cardiac arrest, stroke, seizure, and SOS are critical (30 s to answer). Heart rhythm is urgent (60 s). Drowsiness is a warning only and never calls anyone. Both countdowns are configurable (`SAFETY_*_RESPONSE_SECONDS`).
+- The server decides severity from the event type. Cardiac arrest, stroke, seizure, and SOS are critical, heart rhythm is urgent: both give 20 s to answer. Drowsiness is a warning only and never calls anyone. Both countdowns are configurable (`SAFETY_*_RESPONSE_SECONDS`).
 - "I'm OK" from the app or the cabin button: before escalation the alarm is cancelled (`FALSE_ALARM`); after it, the incident is resolved and everyone alerted gets an all-clear. Family members cannot cancel.
 - Manual SOS: hold 2 s, then a 5 s cancel window in the app; the server escalates at once. One idempotency key per press, reused on retries.
 - Escalation alerts emergency contacts in priority order through a pluggable channel (log only for now; SMS/voice plugs in later), then emails family members who were given incident sharing. Delivery is at least once (lease + sent markers), so a crash never loses an alert. Escalations nobody closes are auto-closed after 24 h without an all-clear.

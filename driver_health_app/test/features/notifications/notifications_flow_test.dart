@@ -187,9 +187,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(NotificationPreferencesScreen), findsOneWidget);
 
-    final security = tester.widget<SwitchListTile>(
-      find.widgetWithText(SwitchListTile, 'Security'),
+    final securityTile = find.widgetWithText(SwitchListTile, 'Security');
+    await tester.scrollUntilVisible(
+      securityTile,
+      200,
+      scrollable: find.byType(Scrollable).first,
     );
+    final security = tester.widget<SwitchListTile>(securityTile);
     expect(security.value, isTrue);
     expect(security.onChanged, isNull);
 

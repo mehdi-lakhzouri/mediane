@@ -18,6 +18,7 @@ final List<RouteBase> carRoutes = [
   GoRoute(
     path: AppRoutes.carNetwork,
     name: 'carNetwork',
-    builder: (context, state) => const CarNetworkScreen(),
+    builder: (context, state) =>
+        CarNetworkScreen(setup: state.uri.queryParameters['setup'] == '1'),
   ),
 ];
