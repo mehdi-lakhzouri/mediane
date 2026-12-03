@@ -42,7 +42,9 @@ class _CarScreenState extends ConsumerState<CarScreen> {
     final ok = await showConfirmDialog(
       context,
       title: 'Forget this car?',
-      message: 'The phone will unpair from the car. The car keeps its network settings.',
+      message:
+          'The phone will unpair from the car. '
+          'The car keeps its network settings.',
       confirmLabel: 'Forget',
     );
     if (ok && mounted) await ref.read(carControllerProvider.notifier).forget();

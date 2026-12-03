@@ -214,8 +214,8 @@ class _CarNetworkScreenState extends ConsumerState<CarNetworkScreen> {
           tone: InlineMessageTone.info,
           icon: Icons.info_outline_rounded,
           message:
-              'This car has no GSM module yet. The settings are saved in the car '
-              'and used once a module is installed.',
+              'This car has no GSM module yet. The settings are saved in '
+              'the car and used once a module is installed.',
         ),
         const SizedBox(height: 12),
       ],

@@ -12,7 +12,8 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-/// Finds robot cars nearby over Bluetooth and pairs with one (PIN on the robot).
+/// Finds robot cars nearby over Bluetooth and pairs with one (PIN on the
+/// robot).
 class PairCarScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
@@ -149,7 +150,10 @@ class _PairCarScreenState extends ConsumerState<PairCarScreen> {
                 const SizedBox(width: 14),
                 Expanded(
                   child: Text(
-                    _isScanning ? 'Looking for cars nearby...' : 'No car found. Check that it is on, then search again.',
+                    _isScanning
+                        ? 'Looking for cars nearby...'
+                        : 'No car found. Check that it is on, '
+                              'then search again.',
                     style: const TextStyle(color: AppColors.slate, height: 1.4),
                   ),
                 ),

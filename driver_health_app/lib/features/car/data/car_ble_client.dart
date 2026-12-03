@@ -89,7 +89,8 @@ class CarBleClient {
       if ((scan?.isPermanentlyDenied ?? false) ||
           (connect?.isPermanentlyDenied ?? false)) {
         throw const CarBleException(
-          'Bluetooth permission is off. Allow "Nearby devices" in the settings.',
+          'Bluetooth permission is off. '
+          'Allow "Nearby devices" in the settings.',
         );
       }
       if (!(scan?.isGranted ?? true) || !(connect?.isGranted ?? true)) {
@@ -146,7 +147,8 @@ class CarBleClient {
     try {
       if (Platform.isAndroid) {
         await device.requestMtu(247);
-        // Shows Android's PIN dialog the first time: the PIN is on the robot's label.
+        // Shows Android's PIN dialog the first time: the PIN is on the
+        // robot's label.
         await device.createBond(timeout: 60);
       }
       final services = await device.discoverServices();
