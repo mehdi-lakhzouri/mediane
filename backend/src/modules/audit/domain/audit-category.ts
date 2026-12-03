@@ -77,6 +77,7 @@ export const AUDIT_ACTIONS_BY_CATEGORY: Record<
     AuditAction.DEVICE_REVOKED,
     AuditAction.DEVICE_SECRET_ROTATED,
     AuditAction.DEVICE_CONNECTED,
+    AuditAction.DEVICE_DELETED,
   ],
   SAFETY: [
     AuditAction.INCIDENT_OPENED,

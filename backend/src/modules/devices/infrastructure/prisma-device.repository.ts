@@ -91,6 +91,14 @@ export class PrismaDeviceRepository extends DeviceRepository {
     );
   }
 
+  async findSerialNumbersStartingWith(prefix: string): Promise<string[]> {
+    const rows = await this.db.client.vehicleDevice.findMany({
+      where: { serialNumber: { startsWith: prefix, mode: 'insensitive' } },
+      select: { serialNumber: true },
+    });
+    return rows.map((row) => row.serialNumber);
+  }
+
   async findByPairedUser(userId: string): Promise<DeviceRecord | null> {
     return toRecordOrNull(
       await this.db.client.vehicleDevice.findUnique({
@@ -139,6 +147,11 @@ export class PrismaDeviceRepository extends DeviceRepository {
       this.db.client.vehicleDevice.count({ where }),
     ]);
     return { items: rows.map(toRecord), totalItems };
+  }
+
+  async delete(id: string): Promise<void> {
+    // Foreign keys cascade to nonces and car data, and detach medical events.
+    await this.db.client.vehicleDevice.delete({ where: { id } });
   }
 
   async update(id: string, changes: DeviceChanges): Promise<DeviceRecord> {

@@ -23,6 +23,8 @@ function device(
     revokedAt: null,
     secretRotatedAt: null,
     firmwareVersion: "1.2.0",
+    connectedAt: null,
+    setup: "NETWORK_PENDING",
     runtimeHealth: {
       runtimeVersion: "0.2.0",
       bootId: "demo",
@@ -46,7 +48,13 @@ async function mockMonitoring(
   await context.addCookies([
     { name: "cg.locale", value: locale, url: baseURL },
   ]);
-  const state = { unavailable: false, pages: [] as number[] };
+  const state = {
+    unavailable: false,
+    pages: [] as number[],
+    deleted: [] as string[],
+    registrations: [] as { serialNumber: string; label: string }[],
+    serialChecks: 0,
+  };
   await page.route("**/api/v1/**", async (route) => {
     const url = new URL(route.request().url());
     const headers = {
@@ -59,14 +67,25 @@ async function mockMonitoring(
         headers: {
           ...headers,
           "access-control-allow-headers": "*",
-          "access-control-allow-methods": "GET,POST,OPTIONS",
+          "access-control-allow-methods": "GET,POST,DELETE,OPTIONS",
         },
       });
       return;
     }
     let data: unknown = [],
       pagination = {};
-    if (url.pathname.endsWith("/auth/me")) {
+    const deleting = url.pathname.match(/\/admin\/devices\/([^/]+)$/);
+    if (route.request().method() === "DELETE" && deleting) {
+      state.deleted.push(deleting[1]!);
+      await route.fulfill({
+        headers,
+        json: { data: null, meta: null, error: null },
+      });
+      return;
+    }
+    if (url.pathname.endsWith("/auth/csrf")) {
+      data = { csrfToken: "csrf-demo" };
+    } else if (url.pathname.endsWith("/auth/me")) {
       data = {
         userId: "demo-admin",
         role: "ADMIN",
@@ -81,7 +100,24 @@ async function mockMonitoring(
           activityHeartbeatSeconds: 60,
         },
       };
+    } else if (url.pathname.endsWith("/admin/devices/serial-suggestion")) {
+      state.serialChecks++;
+      data = { serialNumber: state.serialChecks === 1 ? "CG-042" : "CG-043" };
     } else if (url.pathname.endsWith("/admin/devices")) {
+      if (route.request().method() === "POST") {
+        const registration = route.request().postDataJSON();
+        state.registrations.push(registration);
+        await route.fulfill({
+          status: 201,
+          headers,
+          json: {
+            data: { device: device(200, registration), secret: "test-secret" },
+            meta: null,
+            error: null,
+          },
+        });
+        return;
+      }
       if (state.unavailable) {
         await route.fulfill({
           status: 503,
@@ -96,12 +132,15 @@ async function mockMonitoring(
       const current = Number(url.searchParams.get("page") ?? 1),
         size = Number(url.searchParams.get("pageSize") ?? 10);
       state.pages.push(current);
-      data = devices.slice((current - 1) * size, current * size);
+      const remaining = devices.filter(
+        (device) => !state.deleted.includes(device.id),
+      );
+      data = remaining.slice((current - 1) * size, current * size);
       pagination = {
         page: current,
         pageSize: size,
-        totalItems: devices.length,
-        totalPages: Math.ceil(devices.length / size),
+        totalItems: devices.length - state.deleted.length,
+        totalPages: Math.ceil((devices.length - state.deleted.length) / size),
       };
     }
     await route.fulfill({
@@ -111,6 +150,78 @@ async function mockMonitoring(
   });
   return state;
 }
+
+test("registration formats cabin serials and blocks invalid submissions", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const state = await mockMonitoring(page, context, baseURL!, [device(1)]);
+  await page.goto("/dashboard/health");
+  await page.getByRole("button", { name: "Register a unit" }).click();
+  const dialog = page.getByRole("dialog", { name: "Register a cabin unit" });
+  const serial = dialog.getByRole("textbox", { name: "Serial number" });
+  const register = dialog.getByRole("button", {
+    name: "Register",
+    exact: true,
+  });
+
+  await expect(serial).toBeFocused();
+  await serial.pressSequentially("gg01");
+  await expect(serial).toHaveValue("GG-01");
+  await dialog.getByRole("textbox", { name: "Name" }).fill("New cabin");
+  await register.click();
+  await expect(serial).toHaveAttribute("aria-invalid", "true");
+
+  await serial.fill("gg-0129");
+  await register.click();
+  await expect(serial).toHaveValue("GG-0129");
+  await expect(serial).toHaveAttribute("aria-invalid", "true");
+  expect(state.registrations).toHaveLength(0);
+
+  await serial.fill(" gg 012 ");
+  await expect(serial).toHaveValue("GG-012");
+  await register.click();
+  await expect(
+    page.getByRole("dialog", { name: "Signing secret" }),
+  ).toBeVisible();
+  expect(state.registrations).toEqual([
+    { serialNumber: "GG-012", label: "New cabin" },
+  ]);
+});
+
+test("registration fetches a fresh serial on each Generate click", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const state = await mockMonitoring(page, context, baseURL!, [device(1)]);
+  await page.goto("/dashboard/health");
+  await page.getByRole("button", { name: "Register a unit" }).click();
+  const dialog = page.getByRole("dialog", { name: "Register a cabin unit" });
+  const serial = dialog.getByRole("textbox", { name: "Serial number" });
+  const generate = dialog.getByRole("button", {
+    name: "Generate",
+    exact: true,
+  });
+  await dialog.getByRole("textbox", { name: "Name" }).fill("Generated cabin");
+
+  await generate.click();
+  await expect(serial).toHaveValue("CG-042");
+  await expect(dialog.getByText(/CG-042 is available/)).toBeVisible();
+  await generate.click();
+  await expect(serial).toHaveValue("CG-043");
+  expect(state.serialChecks).toBe(2);
+  expect(state.registrations).toHaveLength(0);
+
+  await dialog.getByRole("button", { name: "Register", exact: true }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Signing secret" }),
+  ).toBeVisible();
+  expect(state.registrations).toEqual([
+    { serialNumber: "CG-043", label: "Generated cabin" },
+  ]);
+});
 
 test("monitoring shows shadow coverage, stale devices, and refresh failures", async ({
   page,
@@ -217,8 +328,13 @@ test("fleet counts, search, sorting, filters, details and card view use all API 
     .click();
   const details = page.getByRole("dialog");
   await expect(
-    details.getByRole("heading", { name: "Device details" }),
+    details.getByRole("heading", { name: "Cabin 105" }),
   ).toBeVisible();
+  await expect(details.getByText("Device details")).toBeVisible();
+  // An assigned unit is unassigned before it can be deleted.
+  await expect(
+    details.getByRole("button", { name: "Delete", exact: true }),
+  ).toBeDisabled();
   await expect(
     details.getByText("driver105@example.test", { exact: true }),
   ).toBeVisible();
@@ -316,4 +432,63 @@ test("an initial API failure shows unknown counts and recovers on refresh", asyn
   await expect(
     page.getByRole("alert").filter({ hasText: "Monitoring could not" }),
   ).toHaveCount(0);
+});
+
+test("an unassigned unit is deleted from the table after a typed confirmation", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const state = await mockMonitoring(page, context, baseURL!, [
+    device(1, { label: "Assigned cabin" }),
+    device(2, {
+      label: "Spare cabin",
+      pairedUserId: null,
+      pairedDriver: null,
+      pairedAt: null,
+      setup: "UNASSIGNED",
+    }),
+  ]);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/dashboard/health");
+  await expect(
+    page.getByRole("button", { name: "Delete unit CG-DEMO-1" }),
+  ).toBeDisabled();
+
+  await page
+    .getByRole("button", { name: "View details for CG-DEMO-2" })
+    .click();
+  const details = page.getByRole("dialog");
+  await expect(
+    details.getByRole("heading", { name: "Spare cabin" }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: "../../../.tmp-health-review/health-modal.png",
+    animations: "disabled",
+  });
+  await details.getByRole("button", { name: "Delete", exact: true }).click();
+
+  const confirm = page.getByRole("alertdialog");
+  await expect(
+    confirm.getByRole("heading", { name: "Delete this unit?" }),
+  ).toBeVisible();
+  const hold = confirm.getByRole("button", { name: "Hold to delete" });
+  await expect(hold).toBeDisabled();
+  await confirm.getByRole("textbox").fill("CG-DEMO-2");
+  await expect(hold).toBeEnabled();
+  // A destructive action needs a deliberate press and hold.
+  await hold.hover();
+  await page.mouse.down();
+  await expect(page.getByText("Unit CG-DEMO-2 deleted")).toBeVisible({
+    timeout: 10_000,
+  });
+  await page.mouse.up();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(
+    page.getByRole("row").filter({ hasText: "Spare cabin" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("row").filter({ hasText: "Assigned cabin" }),
+  ).toBeVisible();
+  expect(state.deleted).toEqual(["device-2"]);
 });

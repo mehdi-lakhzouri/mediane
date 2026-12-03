@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Ban,
   Check,
@@ -32,6 +32,7 @@ import {
   registerDevice,
   revokeDevice,
   rotateDeviceSecret,
+  suggestDeviceSerial,
   unassignDevice,
   type AdminDevice,
   type DeviceSetup,
@@ -174,29 +175,72 @@ export function RegisterDeviceDialog({
   const errorText = useErrorText();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [serialNumber, setSerialNumber] = useState("");
+  const [serialInvalid, setSerialInvalid] = useState(false);
+  const [serialAvailable, setSerialAvailable] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const generationRequest = useRef<ReturnType<
+    typeof suggestDeviceSerial
+  > | null>(null);
 
   function close(next: boolean) {
     if (submitting) return;
-    if (!next) setError(null);
+    if (!next) {
+      setError(null);
+      setSerialNumber("");
+      setSerialInvalid(false);
+      setSerialAvailable(false);
+      generationRequest.current = null;
+      setGenerating(false);
+    }
     onOpenChange(next);
+  }
+
+  async function generateSerial() {
+    if (submitting || generationRequest.current) return;
+    setError(null);
+    setGenerating(true);
+    setSerialAvailable(false);
+    const request = suggestDeviceSerial();
+    generationRequest.current = request;
+    try {
+      const { serialNumber } = await request;
+      if (generationRequest.current !== request) return;
+      setSerialNumber(serialNumber);
+      setSerialInvalid(false);
+      setSerialAvailable(true);
+    } catch (err) {
+      if (generationRequest.current === request) {
+        setError(errorText.message(err, t.serialGenerationFailed));
+      }
+    } finally {
+      if (generationRequest.current === request) {
+        generationRequest.current = null;
+        setGenerating(false);
+      }
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting) return;
+    if (submitting || generationRequest.current) return;
     const form = event.currentTarget;
     const data = new FormData(form);
     setSubmitting(true);
     setError(null);
     try {
       const result = await registerDevice({
-        serialNumber: String(data.get("serialNumber") ?? "").trim(),
+        serialNumber,
         label: String(data.get("label") ?? "").trim(),
       });
       form.reset();
+      setSerialNumber("");
+      setSerialInvalid(false);
+      setSerialAvailable(false);
       onOpenChange(false);
       onRegistered(result);
     } catch (err) {
+      setSerialAvailable(false);
       setError(errorText.message(err, t.failed));
     } finally {
       setSubmitting(false);
@@ -205,41 +249,81 @@ export function RegisterDeviceDialog({
 
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogContent
-        overlayClassName={overlayClass}
-        className={dialogClass}
-        onOpenAutoFocus={(event) => event.preventDefault()}
-      >
+      <DialogContent overlayClassName={overlayClass} className={dialogClass}>
         <form method="post" onSubmit={handleSubmit}>
           <DialogIntro icon={Cpu} title={t.title} description={t.description} />
           <div className="flex flex-col gap-5 px-7 pt-1 pb-7">
             <div className="flex flex-col gap-2">
               <Label htmlFor="device-serial">{t.serial}</Label>
-              <div className="relative">
-                <Tag
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-1/2 left-3.5 z-10 size-[17px] -translate-y-1/2 text-[#7787a4]"
-                  strokeWidth={1.8}
-                />
-                <Input
-                  id="device-serial"
-                  name="serialNumber"
-                  required
-                  maxLength={64}
-                  pattern="[A-Za-z0-9._\-]+"
-                  autoComplete="off"
-                  spellCheck={false}
-                  placeholder={t.serialPlaceholder}
-                  disabled={submitting}
-                  aria-describedby="device-serial-hint"
-                  className="h-11 rounded-[9px] pl-10 font-mono"
-                />
+              <div className="flex items-center gap-2">
+                <div className="relative min-w-0 flex-1">
+                  <Tag
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-1/2 left-3.5 z-10 size-[17px] -translate-y-1/2 text-[#7787a4]"
+                    strokeWidth={1.8}
+                  />
+                  <Input
+                    id="device-serial"
+                    name="serialNumber"
+                    required
+                    pattern="[A-Z]{2}-[0-9]{3}"
+                    value={serialNumber}
+                    onChange={(event) => {
+                      const value = event.currentTarget.value
+                        .trim()
+                        .replace(/[a-z]/g, (letter) => letter.toUpperCase());
+                      setSerialNumber(
+                        value.replace(/^([A-Z]{2})\s*-?\s*([0-9]+)$/, "$1-$2"),
+                      );
+                      setSerialInvalid(false);
+                      setSerialAvailable(false);
+                    }}
+                    onBlur={(event) => {
+                      const input = event.currentTarget;
+                      if (input.value) setSerialInvalid(!input.validity.valid);
+                    }}
+                    onInvalid={() => setSerialInvalid(true)}
+                    autoComplete="off"
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                    placeholder={t.serialPlaceholder}
+                    disabled={submitting}
+                    readOnly={generating}
+                    aria-invalid={serialInvalid || undefined}
+                    aria-describedby="device-serial-hint"
+                    className="h-11 rounded-[9px] pl-10 font-mono"
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={generateSerial}
+                  disabled={submitting || generating}
+                  className="h-11 shrink-0 rounded-[9px]"
+                >
+                  {generating && (
+                    <LoaderCircle aria-hidden="true" className="animate-spin" />
+                  )}
+                  {t.generateSerial}
+                </Button>
               </div>
               <p
                 id="device-serial-hint"
-                className="text-[12px] text-muted-foreground"
+                aria-live="polite"
+                className={cn(
+                  "text-[12px]",
+                  serialInvalid
+                    ? "text-danger-strong"
+                    : "text-muted-foreground",
+                )}
               >
-                {t.serialHint}
+                {generating
+                  ? t.checkingSerial
+                  : serialInvalid
+                    ? t.serialInvalid
+                    : serialAvailable
+                      ? t.serialAvailable(serialNumber)
+                      : t.serialHint}
               </p>
             </div>
             <div className="flex flex-col gap-2">
@@ -268,7 +352,7 @@ export function RegisterDeviceDialog({
             </Button>
             <Button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || generating}
               className="h-11 rounded-[9px] px-6"
             >
               {submitting && <LoaderCircle className="animate-spin" />}
@@ -579,7 +663,10 @@ export function DeviceActions({
   unitOf,
   onChanged,
   onSecret,
+  bare = false,
 }: {
+  /** Buttons only, without the section title (modal footer). */
+  bare?: boolean;
   device: AdminDevice;
   unitOf: ReadonlyMap<string, string>;
   onChanged: (device: AdminDevice) => void;
@@ -593,7 +680,12 @@ export function DeviceActions({
 
   if (device.status === "REVOKED") {
     return (
-      <p className="mt-6 rounded-lg border border-border bg-muted/40 p-3 text-[13px] text-muted-foreground">
+      <p
+        className={cn(
+          "text-[13px] text-muted-foreground",
+          !bare && "mt-6 rounded-lg border border-border bg-muted/40 p-3",
+        )}
+      >
         {t.actions.revokedNote}
       </p>
     );
@@ -612,14 +704,20 @@ export function DeviceActions({
   }
 
   return (
-    <section className="mt-6" aria-labelledby="device-actions-title">
-      <h3
-        id="device-actions-title"
-        className="text-[12px] font-semibold tracking-[0.1em] text-muted-foreground uppercase"
-      >
-        {t.actions.section}
-      </h3>
-      <div className="mt-3 flex flex-wrap gap-2">
+    <section
+      className={bare ? undefined : "mt-6"}
+      aria-labelledby={bare ? undefined : "device-actions-title"}
+      aria-label={bare ? t.actions.section : undefined}
+    >
+      {!bare && (
+        <h3
+          id="device-actions-title"
+          className="text-[12px] font-semibold tracking-[0.1em] text-muted-foreground uppercase"
+        >
+          {t.actions.section}
+        </h3>
+      )}
+      <div className={cn("flex flex-wrap gap-2", !bare && "mt-3")}>
         <Button onClick={() => setAssignOpen(true)} className="rounded-[9px]">
           <UserRoundCheck />
           {device.pairedUserId ? t.assign.change : t.assign.action}

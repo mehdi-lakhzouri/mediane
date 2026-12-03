@@ -25,8 +25,14 @@ export const deviceAdminMessages = defineMessages({
       description:
         "Use the serial number printed on the unit. You get its signing secret once, right after.",
       serial: "Serial number",
-      serialPlaceholder: "e.g. CG-012",
-      serialHint: "Letters, digits, dots, dashes and underscores.",
+      serialPlaceholder: "CG-012",
+      serialHint: "Two letters and three digits. The dash is added for you.",
+      serialInvalid: "Enter two letters and three digits, like CG-012.",
+      generateSerial: "Generate",
+      checkingSerial: "Checking for an available serial number…",
+      serialAvailable: (serial: string) =>
+        `${serial} is available. It will be saved when you register.`,
+      serialGenerationFailed: "Could not generate a serial number. Try again.",
       label: "Name",
       labelPlaceholder: "e.g. Amira's car",
       cancel: "Cancel",
@@ -87,6 +93,13 @@ export const deviceAdminMessages = defineMessages({
       revoked: "Unit revoked",
       failed: "The action failed.",
       revokedNote: "This unit was revoked. Register a new one to replace it.",
+      delete: "Delete",
+      deleteUnit: (serial: string) => `Delete unit ${serial}`,
+      deleteTitle: "Delete this unit?",
+      deleteDescription: (serial: string) =>
+        `Unit ${serial} disappears from the console and can never reach the API again. Its drivers' medical history is kept, and the audit log keeps its serial number.`,
+      deleteBlocked: "Unassign it from its driver first.",
+      deleted: (serial: string) => `Unit ${serial} deleted`,
     },
   },
   fr: {
@@ -104,11 +117,7 @@ export const deviceAdminMessages = defineMessages({
       section: "Mise en service",
       step: "Étape",
       connectedAt: "Véhicule connecté le",
-      steps: [
-        "Attribué",
-        "Connecté par le conducteur",
-        "Confirmé par l’API",
-      ],
+      steps: ["Attribué", "Connecté par le conducteur", "Confirmé par l’API"],
     },
     register: {
       open: "Enregistrer un boîtier",
@@ -116,8 +125,16 @@ export const deviceAdminMessages = defineMessages({
       description:
         "Utilisez le numéro de série imprimé sur le boîtier. Son secret de signature s’affiche une seule fois, juste après.",
       serial: "Numéro de série",
-      serialPlaceholder: "ex. CG-012",
-      serialHint: "Lettres, chiffres, points, tirets et tirets bas.",
+      serialPlaceholder: "CG-012",
+      serialHint:
+        "Deux lettres et trois chiffres. Le tiret s’ajoute automatiquement.",
+      serialInvalid: "Saisissez deux lettres et trois chiffres, comme CG-012.",
+      generateSerial: "Générer",
+      checkingSerial: "Recherche d’un numéro de série disponible…",
+      serialAvailable: (serial: string) =>
+        `${serial} est disponible. Il sera enregistré avec le boîtier.`,
+      serialGenerationFailed:
+        "Impossible de générer un numéro de série. Réessayez.",
       label: "Nom",
       labelPlaceholder: "ex. Voiture d’Amira",
       cancel: "Annuler",
@@ -179,6 +196,13 @@ export const deviceAdminMessages = defineMessages({
       failed: "L’action a échoué.",
       revokedNote:
         "Ce boîtier a été révoqué. Enregistrez-en un nouveau pour le remplacer.",
+      delete: "Supprimer",
+      deleteUnit: (serial: string) => `Supprimer le boîtier ${serial}`,
+      deleteTitle: "Supprimer ce boîtier ?",
+      deleteDescription: (serial: string) =>
+        `Le boîtier ${serial} disparaît de la console et ne pourra plus jamais joindre l’API. L’historique médical de ses conducteurs est conservé, et le journal d’audit garde son numéro de série.`,
+      deleteBlocked: "Retirez d’abord l’attribution à son conducteur.",
+      deleted: (serial: string) => `Boîtier ${serial} supprimé`,
     },
   },
 });

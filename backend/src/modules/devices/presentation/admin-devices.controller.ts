@@ -1,7 +1,9 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  Header,
   HttpCode,
   HttpStatus,
   Param,
@@ -36,6 +38,7 @@ import type { DeviceRecord } from '../domain/device';
 import { monitoringState } from '../domain/runtime-health';
 import {
   DeviceResponse,
+  DeviceSerialSuggestionResponse,
   DeviceWithSecretResponse,
   ListDevicesQueryDto,
   PairDeviceDto,
@@ -87,6 +90,17 @@ export class AdminDevicesController {
       pageSize: query.pageSize,
       totalItems,
     });
+  }
+
+  @Get('serial-suggestion')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({
+    summary: 'Suggest an available serial number for a new unit',
+  })
+  @ApiEnvelopeResponse(DeviceSerialSuggestionResponse)
+  @ApiErrorResponses(HttpStatus.CONFLICT)
+  async suggestSerialNumber(): Promise<DeviceSerialSuggestionResponse> {
+    return { serialNumber: await this.devices.suggestSerialNumber() };
   }
 
   @Get(':deviceId')
@@ -149,6 +163,22 @@ export class AdminDevicesController {
     @ClientInfo() client: ClientContext,
   ): Promise<DeviceRecord> {
     return this.devices.revoke(deviceId, toActor(principal, client));
+  }
+
+  @Delete(':deviceId')
+  @ApiCsrf()
+  @ApiOperation({
+    summary: 'Delete an unassigned unit (medical history is kept)',
+  })
+  @ApiEnvelopeResponse(null)
+  @ApiErrorResponses(HttpStatus.UNPROCESSABLE_ENTITY)
+  async delete(
+    @Param('deviceId', new ParseUUIDPipe()) deviceId: string,
+    @CurrentUser() principal: AuthenticatedUser,
+    @ClientInfo() client: ClientContext,
+  ): Promise<null> {
+    await this.devices.delete(deviceId, toActor(principal, client));
+    return null;
   }
 
   @Post(':deviceId/rotate-secret')

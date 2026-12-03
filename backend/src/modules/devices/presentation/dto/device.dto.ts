@@ -45,6 +45,11 @@ export class RegisterDeviceDto {
   label!: string;
 }
 
+export class DeviceSerialSuggestionResponse {
+  @ApiProperty({ example: 'CG-012', pattern: '^[A-Z]{2}-[0-9]{3}$' })
+  serialNumber!: string;
+}
+
 export class PairDeviceDto {
   @ApiProperty({ format: 'uuid' })
   @IsUUID()

@@ -43,6 +43,8 @@ export abstract class DeviceRepository {
 
   abstract findById(id: string): Promise<DeviceRecord | null>;
 
+  abstract findSerialNumbersStartingWith(prefix: string): Promise<string[]>;
+
   abstract findByPairedUser(userId: string): Promise<DeviceRecord | null>;
 
   abstract findCredentials(
@@ -55,6 +57,12 @@ export abstract class DeviceRepository {
 
   /** @throws DriverAlreadyPairedError when pairing a driver twice. */
   abstract update(id: string, changes: DeviceChanges): Promise<DeviceRecord>;
+
+  /**
+   * Removes the unit with its nonces, car commands and car timeline. Medical
+   * events stay in the driver's history, detached from it.
+   */
+  abstract delete(id: string): Promise<void>;
 
   /** Stores a request nonce; `false` when it was already used (replay). */
   abstract consumeNonce(
