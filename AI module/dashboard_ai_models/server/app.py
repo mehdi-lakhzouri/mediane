@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from gateway.dashboard import DashboardGateway, load_config
+from gateway.units import list_units, public, set_active, unit_key
 from gateway.replay import verified_manifest
 from pipeline.scenarios import ROOT, build_scenarios
 from .car_loop import CarLoop, clean
@@ -51,15 +52,15 @@ async def lifespan(app):
     workers, infos = await start_workers()
     for i in infos:
         print(f"   {i['model']:8s} {', '.join(i['files'])}")
+    app.state.manifest = manifest
     gateway = app.state.gateway = DashboardGateway(config, broadcast, manifest=manifest)
     await gateway.start()
-    cloud = config if config.get('serial') and config.get('secret') else None
-    robot = app.state.robot = RobotLink(broadcast, cloud=cloud)
+    robot = app.state.robot = RobotLink(broadcast, cloud=cloud_of(config))
     robot.start()
     print(f"Robot link: {robot.selected} (can be changed on the page)")
 
     async def publish(message):
-        await gateway.observe(message)
+        await app.state.gateway.observe(message)   # the gateway changes with the chosen driver
         await broadcast(message)
 
     app.state.loop = CarLoop(scenarios, workers, publish, infos, robot=robot)
@@ -70,9 +71,49 @@ async def lifespan(app):
     finally:
         await robot.stop()
         await app.state.loop.stop()
-        await gateway.close()
+        await app.state.gateway.close()
         for w in workers.values():
             w.close()
+
+
+def cloud_of(config):
+    return config if config.get('serial') and config.get('secret') else None
+
+
+# Set by environment variables, the unit cannot be changed from the page.
+ENV_UNIT = ('CABINGUARD_API_URL', 'CABINGUARD_DEVICE_SERIAL', 'CABINGUARD_DEVICE_SECRET')
+
+
+def units_message(gateway):
+    """The driver list for the page: label, serial and API of each unit, no secret."""
+    units = list_units()
+    config = gateway.config
+    active = unit_key(config) if config.get('api') and config.get('serial') else None
+    return {'type': 'units', 'active': active, 'locked': any(os.environ.get(n) for n in ENV_UNIT),
+            'units': [public(key, unit) for key, unit in units.items()]}
+
+
+async def select_unit(key):
+    """Publishes for another configured unit from now on."""
+    if any(os.environ.get(n) for n in ENV_UNIT):
+        return 'Boîtier fixé par les variables d’environnement CABINGUARD_*.'
+    loop, robot = app.state.loop, app.state.robot
+    if loop.task is not None and not loop.task.done():
+        return 'Arrêtez la lecture avant de changer de conducteur.'
+    if robot.mode in ('warning', 'emergency'):
+        return 'Impossible de changer de conducteur pendant une alerte.'
+    config = list_units().get(key)
+    if config is None:
+        return 'Boîtier inconnu. Ajoutez-le avec python -m gateway.configure.'
+    old = app.state.gateway
+    if old.config.get('api') and old.config.get('serial') and unit_key(old.config) == key:
+        return None
+    await old.close()
+    gateway = app.state.gateway = DashboardGateway(dict(config), broadcast, manifest=app.state.manifest)
+    await gateway.start()
+    await robot.set_cloud(cloud_of(config))
+    set_active(key)
+    return None
 
 
 app = FastAPI(lifespan=lifespan)
@@ -111,6 +152,7 @@ async def websocket(ws: WebSocket):
     q = asyncio.Queue(maxsize=600)
     await ws.send_text(encode(loop.hello()))
     await ws.send_text(encode(app.state.gateway.snapshot()))
+    await ws.send_text(encode(units_message(app.state.gateway)))
     await ws.send_text(encode(app.state.robot.snapshot()))
     for m in loop.snapshot():
         q.put_nowait(encode(m))
@@ -132,6 +174,11 @@ async def websocket(ws: WebSocket):
                     await loop.stop()
                 elif cmd.get("cmd") in ("robot_start", "robot_cancel", "robot_reset"):
                     await app.state.robot.command(cmd["cmd"][len("robot_"):])
+                elif cmd.get("cmd") == "select_unit":
+                    problem = await select_unit(str(cmd.get("unit") or ""))
+                    if problem:
+                        await ws.send_text(encode({"type": "error", "text": problem}))
+                    await broadcast(units_message(app.state.gateway))
                 elif cmd.get("cmd") == "robot_port":
                     await app.state.robot.select(cmd.get("port"))
     except (WebSocketDisconnect, RuntimeError):

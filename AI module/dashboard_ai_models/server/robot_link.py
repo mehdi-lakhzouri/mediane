@@ -350,6 +350,16 @@ class RobotLink:
         asyncio.create_task(self._log(
             f"{self.cause} at {t:.0f} s: alarm on, the driver has {self.cancel_window:.0f} s to cancel", "alarm"))
 
+    async def set_cloud(self, cloud):
+        """Another cabin unit was chosen on the page: its car is the one reached over WiFi."""
+        self.cloud = cloud
+        if self.selected == "cloud":
+            self._close()
+            self.mode, self.robot, self.next_open = "idle", None, 0.0
+            if not cloud:
+                self.selected = "off"
+        await self.send(self.snapshot())
+
     async def select(self, choice):
         """Port picked on the page: "auto", "fake", "off" or a port name."""
         choice = str(choice or "").strip()

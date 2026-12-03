@@ -61,15 +61,20 @@ $("play").onclick = () => send({ cmd: "play", scenario: $("scenario").value });
 $("playall").onclick = () => send({ cmd: "play_all" });
 $("stop").onclick = () => send({ cmd: "stop" });
 
-function setButtons(ready, playing) {
+function setButtons(ready, isPlaying) {
   for (const id of ["scenario", "play", "playall"]) $(id).disabled = !ready;
-  $("stop").disabled = !playing;
+  $("stop").disabled = !isPlaying;
+  playing = isPlaying;
+  // No driver change in the middle of a scenario.
+  const unit = $("unit");
+  unit.disabled = isPlaying || !!unit.dataset.locked || unit.options.length < 2;
 }
 
 // ------------------------------------------------------------------ messages
 function handle(m) {
   switch (m.type) {
     case "gateway": return onGateway(m);
+    case "units": return onUnits(m);
     case "hello": return onHello(m);
     case "scenario": return onScenario(m);
     case "signal": return onSignal(m);
@@ -98,6 +103,25 @@ function onGateway(m) {
   $("gatewayError").hidden = !m.error;
   $("gatewayError").textContent = m.error || "";
 }
+
+// One entry per configured cabin unit: the driver whose history receives the detections.
+let playing = false;
+function onUnits(m) {
+  const sel = $("unit");
+  $("unitPick").hidden = m.units.length === 0;
+  sel.replaceChildren(...m.units.map((u) => {
+    const host = u.api.replace(/^https?:\/\//, "").split("/")[0];
+    const opt = new Option(`${u.driver || "Conducteur sans nom"} · ${u.serial} · ${host}`, u.key);
+    opt.selected = u.key === m.active;
+    return opt;
+  }));
+  if (!m.active) sel.selectedIndex = -1;
+  sel.dataset.locked = m.locked ? "1" : "";
+  sel.disabled = m.locked || playing || m.units.length < 2;
+  $("unitHint").textContent = m.locked ? "Fixé par les variables CABINGUARD_*"
+    : m.units.length < 2 ? "Ajoutez d’autres boîtiers avec python -m gateway.configure" : "";
+}
+$("unit").onchange = (e) => { send({ cmd: "select_unit", unit: e.target.value }); e.target.blur(); };
 
 // ------------------------------------------------------------------ vehicle (robot car)
 const ROBOT_STATE = {

@@ -29,6 +29,11 @@
 <section class="demo-connection panel" aria-label="Connexion de la démonstration" aria-live="polite">
   <div><b>Démo connectée</b> <span class="badge-sim">REPLAY</span>
     <span id="gatewayStatus">Vérification de la connexion…</span></div>
+  <div class="unit-pick" id="unitPick" hidden>
+    <label for="unit">Envoyer à</label>
+    <select id="unit"></select>
+    <span id="unitHint" class="small muted"></span>
+  </div>
   <div id="gatewayTarget" class="muted"></div>
   <div id="gatewayDelivery"></div>
   <div id="gatewayError" class="gateway-error" hidden></div>
