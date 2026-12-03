@@ -226,14 +226,14 @@ export class EnvironmentVariables {
   @IsInt()
   @Min(10)
   @Max(300)
-  SAFETY_CRITICAL_RESPONSE_SECONDS = 30;
+  SAFETY_CRITICAL_RESPONSE_SECONDS = 20;
 
   /** Same, for urgent events (heart rhythm). */
   @Transform(toInt)
   @IsInt()
   @Min(10)
   @Max(600)
-  SAFETY_URGENT_RESPONSE_SECONDS = 60;
+  SAFETY_URGENT_RESPONSE_SECONDS = 20;
 
   /** Runs escalation and retention in this process. Disable on extra replicas if needed. */
   @Transform(toBool)
