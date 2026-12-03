@@ -90,6 +90,13 @@ export default function nextConfig(phase) {
     outputFileTracingRoot: fileURLToPath(new URL("../../", import.meta.url)),
     // No "X-Powered-By: Next.js" fingerprint.
     poweredByHeader: false,
+    env: {
+      // Absolute API URL for commands an administrator copies to another
+      // machine (the AI dashboard): the browser's /api/v1 proxy only works here.
+      NEXT_PUBLIC_DEVICE_API_URL: sameOriginApi
+        ? `${proxyTarget}/api/v1`
+        : apiBaseUrl,
+    },
     experimental: {
       // Nudge coding agents about security upgrades for this app.
       agentUpgrade: "security",

@@ -29,11 +29,38 @@
 <section class="demo-connection panel" aria-label="Connexion de la démonstration" aria-live="polite">
   <div><b>Démo connectée</b> <span class="badge-sim">REPLAY</span>
     <span id="gatewayStatus">Vérification de la connexion…</span></div>
+  <details class="console" id="console">
+    <summary id="consoleSummary">Liste des conducteurs : se connecter en administrateur</summary>
+    <form id="consoleLogin" class="console-form" autocomplete="off">
+      <input id="consoleApi" type="url" required placeholder="https://api…/api/v1" aria-label="Adresse de l’API">
+      <input id="consoleEmail" type="email" required placeholder="Email administrateur" aria-label="Email administrateur">
+      <input id="consolePassword" type="password" required placeholder="Mot de passe" aria-label="Mot de passe" autocomplete="current-password">
+      <button type="submit">Se connecter</button>
+    </form>
+    <form id="consoleMfa" class="console-form" hidden autocomplete="off">
+      <input id="consoleCode" inputmode="numeric" required placeholder="Code de l’application d’authentification" aria-label="Code d’authentification">
+      <button type="submit">Valider</button>
+    </form>
+    <div id="consoleSigned" class="console-form" hidden>
+      <span id="consoleWho" class="small"></span>
+      <button type="button" id="consoleRefresh">Rafraîchir</button>
+      <button type="button" id="consoleLogout">Se déconnecter</button>
+    </div>
+    <div id="consoleError" class="gateway-error small" hidden></div>
+    <div class="small muted">Le mot de passe sert à ouvrir la session et n’est jamais enregistré. La session reste en mémoire jusqu’à l’arrêt du dashboard.</div>
+  </details>
   <div class="unit-pick" id="unitPick" hidden>
     <label for="unit">Envoyer à</label>
     <select id="unit"></select>
     <span id="unitHint" class="small muted"></span>
   </div>
+  <form class="unit-pick" id="unitSecret" hidden autocomplete="off">
+    <label for="unitSecretInput" id="unitSecretLabel">Secret du boîtier</label>
+    <input id="unitSecretInput" type="password" required minlength="43" maxlength="64" spellcheck="false"
+           placeholder="Collez le secret affiché à la création du boîtier">
+    <button type="submit">Enregistrer et utiliser</button>
+    <button type="button" id="unitSecretCancel">Annuler</button>
+  </form>
   <div id="gatewayTarget" class="muted"></div>
   <div id="gatewayDelivery"></div>
   <div id="gatewayError" class="gateway-error" hidden></div>

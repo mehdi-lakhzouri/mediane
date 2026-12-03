@@ -67,7 +67,8 @@ function setButtons(ready, isPlaying) {
   playing = isPlaying;
   // No driver change in the middle of a scenario.
   const unit = $("unit");
-  unit.disabled = isPlaying || !!unit.dataset.locked || unit.options.length < 2;
+  unit.disabled = isPlaying || !!unit.dataset.locked
+    || (units.units.length < 2 && units.units.every((u) => u.configured));
 }
 
 // ------------------------------------------------------------------ messages
@@ -104,24 +105,82 @@ function onGateway(m) {
   $("gatewayError").textContent = m.error || "";
 }
 
-// One entry per configured cabin unit: the driver whose history receives the detections.
-let playing = false;
+// "Envoyer à": the drivers listed by the API (administrator session) and the units
+// configured on this computer. A listed driver without a stored secret asks for it once.
+let playing = false, units = { units: [], active: null, locked: false };
 function onUnits(m) {
+  units = m;
   const sel = $("unit");
   $("unitPick").hidden = m.units.length === 0;
-  sel.replaceChildren(...m.units.map((u) => {
+  const groups = new Map();
+  for (const u of m.units) {
     const host = u.api.replace(/^https?:\/\//, "").split("/")[0];
-    const opt = new Option(`${u.driver || "Conducteur sans nom"} · ${u.serial} · ${host}`, u.key);
+    const title = u.email !== undefined ? `Conducteurs de ${host}` : `Boîtiers configurés ici (${host})`;
+    if (!groups.has(title)) groups.set(title, document.createElement("optgroup"));
+    const group = groups.get(title);
+    group.label = title;
+    const opt = new Option(`${u.driver || "Conducteur sans nom"} · ${u.serial}${u.configured ? "" : " · secret à coller"}`, u.key);
     opt.selected = u.key === m.active;
-    return opt;
-  }));
-  if (!m.active) sel.selectedIndex = -1;
+    group.append(opt);
+  }
+  sel.replaceChildren(...groups.values());
+  if (!m.active || !m.units.some((u) => u.key === m.active)) sel.selectedIndex = -1;
   sel.dataset.locked = m.locked ? "1" : "";
-  sel.disabled = m.locked || playing || m.units.length < 2;
+  sel.disabled = m.locked || playing || m.units.length < 2 && m.units.every((u) => u.configured);
   $("unitHint").textContent = m.locked ? "Fixé par les variables CABINGUARD_*"
-    : m.units.length < 2 ? "Ajoutez d’autres boîtiers avec python -m gateway.configure" : "";
+    : m.units.length === 0 ? "" : m.console.signedIn ? "" : "Connectez-vous pour voir tous les conducteurs";
+  $("unitSecret").hidden = true;
+  onConsole(m.console);
 }
-$("unit").onchange = (e) => { send({ cmd: "select_unit", unit: e.target.value }); e.target.blur(); };
+$("unit").onchange = (e) => {
+  const unit = units.units.find((u) => u.key === e.target.value);
+  if (!unit) return;
+  if (unit.configured) {
+    $("unitSecret").hidden = true;
+    send({ cmd: "select_unit", unit: unit.key });
+    e.target.blur();
+    return;
+  }
+  // First use of this driver's unit on this computer: its secret is needed once.
+  $("unitSecretLabel").textContent = `Secret du boîtier ${unit.serial}`;
+  $("unitSecretInput").value = "";
+  $("unitSecret").hidden = false;
+  $("unitSecretInput").focus();
+};
+$("unitSecret").onsubmit = (e) => {
+  e.preventDefault();
+  send({ cmd: "add_unit", unit: $("unit").value, secret: $("unitSecretInput").value.trim() });
+  $("unitSecretInput").value = "";
+};
+$("unitSecretCancel").onclick = () => onUnits(units);
+
+function onConsole(c) {
+  if (!c) return;
+  if (c.api && !$("consoleApi").value) $("consoleApi").value = c.api;
+  $("consoleLogin").hidden = c.signedIn || c.mfa;
+  $("consoleMfa").hidden = !c.mfa;
+  $("consoleSigned").hidden = !c.signedIn;
+  $("consoleWho").textContent = c.signedIn ? `${c.email} · ${c.api}` : "";
+  $("consoleSummary").textContent = c.signedIn
+    ? `Liste des conducteurs : connecté (${c.email})`
+    : "Liste des conducteurs : se connecter en administrateur";
+  $("consoleError").hidden = !c.error;
+  $("consoleError").textContent = c.error || "";
+  if (!c.signedIn) $("console").open = true;
+}
+$("consoleLogin").onsubmit = (e) => {
+  e.preventDefault();
+  send({ cmd: "console_login", api: $("consoleApi").value.trim(), email: $("consoleEmail").value.trim(),
+         password: $("consolePassword").value });
+  $("consolePassword").value = "";
+};
+$("consoleMfa").onsubmit = (e) => {
+  e.preventDefault();
+  send({ cmd: "console_mfa", code: $("consoleCode").value.trim() });
+  $("consoleCode").value = "";
+};
+$("consoleRefresh").onclick = () => send({ cmd: "console_refresh" });
+$("consoleLogout").onclick = () => send({ cmd: "console_logout" });
 
 // ------------------------------------------------------------------ vehicle (robot car)
 const ROBOT_STATE = {

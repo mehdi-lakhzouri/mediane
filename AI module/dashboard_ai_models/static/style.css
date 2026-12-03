@@ -55,6 +55,12 @@ button.link { background: none; border: none; color: var(--text-2); text-decorat
 .demo-connection .badge-sim { margin-left: 8px; }
 .unit-pick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
 .unit-pick select { padding: 4px 8px; font-size: 13px; min-width: 280px; max-width: 100%; }
+.console { margin: 6px 0; }
+.console summary { cursor: pointer; font-size: 13px; }
+.console-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 6px 0; }
+.console-form input, .unit-pick input { font: inherit; font-size: 13px; padding: 4px 8px; color: var(--text);
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; min-width: 180px; }
+.unit-pick input { min-width: 320px; font-family: ui-monospace, monospace; }
 .gateway-error { color: var(--warning); }
 .info { display: grid; grid-template-columns: 1.15fr 1.3fr 0.75fr; gap: 16px; font-size: 12px; color: var(--text-2); margin-bottom: 8px; }
 .sources div, .models div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
