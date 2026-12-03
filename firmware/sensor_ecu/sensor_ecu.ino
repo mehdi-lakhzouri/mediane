@@ -205,6 +205,7 @@ void readCommands() {
         cfgLine[cfgLen] = 0;
         cfgActive = false;
         cloud::provision(cfgLine, carStopped());
+        net::refreshInfo();  // the app reads the new serial over Bluetooth
       } else if (cfgLen < sizeof(cfgLine) - 1) {
         cfgLine[cfgLen++] = c;
       } else {
