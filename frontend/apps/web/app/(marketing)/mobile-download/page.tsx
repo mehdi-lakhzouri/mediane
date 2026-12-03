@@ -106,7 +106,7 @@ const messages = defineMessages({
   },
 });
 
-/** "4b84 c1b3 …": groups of four, the way people compare fingerprints. */
+/** "6784 b0e3 …": groups of four, the way people compare fingerprints. */
 function groups(hex: string): string[] {
   return hex.match(/.{4}/g) ?? [hex];
 }
