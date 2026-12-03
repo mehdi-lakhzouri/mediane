@@ -88,9 +88,17 @@ One-time PowerShell setup (from this directory):
 
 Enter the unit's signing secret at the hidden prompt. The command checks that the
 unit is paired, pins its association ID, and stores the connection only in the
-gitignored `.gateway/dashboard.json`. Keep that file private. The optional `--driver`
-value is an operator label; the backend's device pairing determines the recipient.
+gitignored `.gateway/units/` folder. Keep that folder private. The optional `--driver`
+value is the name shown in the page; the backend's device pairing determines the recipient.
 The secret is never sent to the browser.
+
+**Several drivers.** Run the command once per unit (the web console prints it, with
+the serial and the driver's name, when an administrator invites a driver with a new
+unit). The page then lists every configured unit under *Envoyer à*: pick the driver
+whose history receives the next detections, and the car reached over WiFi follows.
+The choice is kept in `.gateway/active.json`. It cannot change while a scenario plays
+or during an alert. Single-unit files of older versions (`.gateway/dashboard*.json`)
+are added to the list on the first start.
 
 Then, including on subsequent launches:
 

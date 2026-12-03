@@ -53,6 +53,13 @@ export const deviceAdminMessages = defineMessages({
         "Plug the robot car's gateway in over USB and give it its car key: python -m gateway.provision_car --port COM5",
         "Assign the unit to its driver.",
       ],
+      dashboardTitle: "AI dashboard",
+      dashboardHint: (name: string) =>
+        `To send detections to ${name} from the AI dashboard, run this in AI module/dashboard_ai_models and paste the secret when asked. ${name} then appears in its "Envoyer à" list.`,
+      stepsAssigned: [
+        "Plug the robot car's gateway in over USB and give it its car key: python -m gateway.provision_car --port COM5",
+        "The driver signs in to the app and connects the car (Bluetooth, then WiFi).",
+      ],
       lost: "Lost it? Issue a new secret: the old one stops working.",
       done: "I saved it",
     },
@@ -154,6 +161,13 @@ export const deviceAdminMessages = defineMessages({
         "Saisissez-le dans les réglages de la passerelle du boîtier (numéro de série et secret).",
         "Branchez la passerelle de la voiture robot en USB et donnez-lui sa clé : python -m gateway.provision_car --port COM5",
         "Attribuez le boîtier à son conducteur.",
+      ],
+      dashboardTitle: "Dashboard IA",
+      dashboardHint: (name: string) =>
+        `Pour envoyer des détections à ${name} depuis le dashboard IA, lancez ceci dans AI module/dashboard_ai_models et collez le secret quand il est demandé. ${name} apparaît ensuite dans sa liste « Envoyer à ».`,
+      stepsAssigned: [
+        "Branchez la passerelle de la voiture robot en USB et donnez-lui sa clé : python -m gateway.provision_car --port COM5",
+        "Le conducteur se connecte à l’app et relie la voiture (Bluetooth, puis WiFi).",
       ],
       lost: "Perdu ? Générez un nouveau secret : l’ancien cesse de fonctionner.",
       done: "Je l’ai enregistré",

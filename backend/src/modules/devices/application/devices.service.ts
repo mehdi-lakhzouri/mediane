@@ -41,9 +41,15 @@ export interface DeviceWithSecret {
   secret: string;
 }
 
-/** Driver accounts that may carry a unit. */
+/**
+ * Driver accounts that may carry a unit: every state but suspended or
+ * deleted, so an administrator can invite a driver and assign their unit in
+ * one go. The driver connects the car once they have signed in.
+ */
 const PAIRABLE_STATES: readonly AccountState[] = [
+  AccountState.INVITED,
   AccountState.PASSWORD_CHANGE_REQUIRED,
+  AccountState.MFA_SETUP_REQUIRED,
   AccountState.PROFILE_SETUP_REQUIRED,
   AccountState.ACTIVE,
 ];

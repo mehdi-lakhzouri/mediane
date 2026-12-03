@@ -53,6 +53,8 @@ button.link { background: none; border: none; color: var(--text-2); text-decorat
 .conn.bad::before { content: "\25CF "; color: var(--critical); }
 .demo-connection { margin: 0 0 12px; display: grid; gap: 5px; font-size: 13px; }
 .demo-connection .badge-sim { margin-left: 8px; }
+.unit-pick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+.unit-pick select { padding: 4px 8px; font-size: 13px; min-width: 280px; max-width: 100%; }
 .gateway-error { color: var(--warning); }
 .info { display: grid; grid-template-columns: 1.15fr 1.3fr 0.75fr; gap: 16px; font-size: 12px; color: var(--text-2); margin-bottom: 8px; }
 .sources div, .models div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

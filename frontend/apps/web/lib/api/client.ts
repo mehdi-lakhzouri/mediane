@@ -14,6 +14,11 @@
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000/api/v1";
 
+/** The API this console talks to, e.g. for commands an administrator copies. */
+export function apiBaseUrl(): string {
+  return API_BASE_URL;
+}
+
 const CSRF_HEADER = "X-CSRF-Token";
 
 /** Endpoints that must never trigger the refresh-and-retry dance. */
