@@ -41,11 +41,6 @@ scrape_configs:
   # Internal metrics listener of the API container; Caddy never proxies it.
   - job_name: api
     static_configs: [{ targets: ["api:9464"], labels: { instance: api } }]
-  # Python AI service (deploy/compose.ai.yaml). deploy.sh writes targets/ai.yml
-  # only when AI_ENABLED=true, so an undeployed service raises no alert.
-  - job_name: ai
-    file_sd_configs:
-      - files: ["/etc/prometheus/targets/ai.yml"]
 
   # --- synthetic probes ----------------------------------------------------
   # Next.js runs on Vercel and cannot be scraped: it is probed from outside,

@@ -84,7 +84,7 @@
       "title": "",
       "options": {
         "mode": "markdown",
-        "content": "Métriques du service IA Python (`job=\"ai\"`). En production elles n'apparaissent qu'une fois le service déployé sur le VPS. Les détections reçues par l'API sont en bas de page."
+        "content": "Métriques du service IA Python (`job=\"ai\"`). Le service n'est pas déployé sur le VPS : elles n'apparaissent que dans la stack locale (python run.py). Les détections reçues par l'API sont en bas de page."
       },
       "id": 1,
       "gridPos": {

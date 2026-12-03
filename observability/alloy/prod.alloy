@@ -77,18 +77,6 @@ loki.process "containers" {
     }
   }
 
-  // Python AI service: JSON lines with a textual level.
-  stage.match {
-    selector = "{service=\"ai\"}"
-
-    stage.json {
-      expressions = { level = "level", model = "model" }
-    }
-    stage.labels {
-      values = { level = "" }
-    }
-  }
-
   // Caddy: JSON access and error logs.
   stage.match {
     selector = "{service=\"caddy\"}"
