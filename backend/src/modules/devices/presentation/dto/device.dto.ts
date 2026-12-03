@@ -13,6 +13,7 @@ import { PaginationQueryDto } from '../../../../common/http/dto/pagination-query
 import {
   type DeviceRecord,
   DevicePolicy,
+  DeviceSetup,
   DeviceStatus,
 } from '../../domain/device';
 
@@ -94,6 +95,18 @@ export class DeviceResponse {
   @ApiProperty({ type: String, nullable: true })
   firmwareVersion!: string | null;
   @ApiProperty({ type: Date, nullable: true }) lastSeenAt!: Date | null;
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description: 'First signed car status since the current assignment',
+  })
+  connectedAt!: Date | null;
+  @ApiProperty({
+    enum: Object.values(DeviceSetup),
+    description:
+      'UNASSIGNED, then NETWORK_PENDING once assigned, then CONNECTED on the first car status',
+  })
+  setup!: DeviceSetup;
   @ApiProperty({ type: Date, nullable: true }) secretRotatedAt!: Date | null;
   @ApiProperty({ type: Date, nullable: true }) revokedAt!: Date | null;
   @ApiProperty() createdAt!: Date;

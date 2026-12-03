@@ -1,9 +1,11 @@
 import { randomBytes } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type { ClientContext } from '../../../common/application/client-context';
 import { UnitOfWork } from '../../../common/application/unit-of-work';
 import { uuidv7 } from '../../../common/domain/uuid';
 import { AuditService } from '../../audit/application/audit.service';
+import { NotificationsService } from '../../notifications/application/notifications.service';
+import type { NotificationMessage } from '../../notifications/domain/notification-catalog';
 import { AccountState } from '../../users/domain/account-state';
 import { Role } from '../../users/domain/role';
 import { UserRepository } from '../../users/domain/user.repository';
@@ -51,12 +53,15 @@ const PAIRABLE_STATES: readonly AccountState[] = [
  */
 @Injectable()
 export class DevicesService {
+  private readonly logger = new Logger(DevicesService.name);
+
   constructor(
     private readonly devices: DeviceRepository,
     private readonly users: UserRepository,
     private readonly cipher: DeviceSecretCipher,
     private readonly unitOfWork: UnitOfWork,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async register(
@@ -96,6 +101,11 @@ export class DevicesService {
     return this.devices.findByPairedUser(userId);
   }
 
+  /**
+   * Assigns the unit to a driver (or moves it to another one). The driver
+   * then connects the car from the app; `connectedAt` restarts, so the new
+   * driver sets it up and gets their own history.
+   */
   async pair(
     id: string,
     userId: string,
@@ -113,51 +123,73 @@ export class DevicesService {
     }
     if (device.pairedUserId === userId) return device;
 
-    return this.unitOfWork.run(async () => {
-      const paired = await this.devices.update(id, {
+    const paired = await this.unitOfWork.run(async () => {
+      const updated = await this.devices.update(id, {
         associationId: uuidv7(),
         runtimeHealth: null,
         pairedUserId: userId,
         pairedAt: new Date(),
+        connectedAt: null,
       });
-      await this.record('DEVICE_PAIRED', id, actor, { userId });
-      return paired;
+      await this.record('DEVICE_PAIRED', id, actor, {
+        userId,
+        previousUserId: device.pairedUserId,
+      });
+      return updated;
     });
+    if (device.pairedUserId) {
+      await this.tell(device.pairedUserId, { type: 'CABIN_UNIT_UNASSIGNED' });
+    }
+    await this.tell(userId, {
+      type: 'CABIN_UNIT_ASSIGNED',
+      serialNumber: paired.serialNumber,
+    });
+    return paired;
   }
 
   async unpair(id: string, actor: DeviceAdminActor): Promise<DeviceRecord> {
     const device = await this.get(id);
     if (!device.pairedUserId) return device;
-    return this.unitOfWork.run(async () => {
-      const unpaired = await this.devices.update(id, {
+    const unpaired = await this.unitOfWork.run(async () => {
+      const updated = await this.devices.update(id, {
         associationId: uuidv7(),
         runtimeHealth: null,
         pairedUserId: null,
         pairedAt: null,
+        connectedAt: null,
       });
       await this.record('DEVICE_UNPAIRED', id, actor, {
         userId: device.pairedUserId,
       });
-      return unpaired;
+      return updated;
     });
+    await this.tell(device.pairedUserId, { type: 'CABIN_UNIT_UNASSIGNED' });
+    return unpaired;
   }
 
   /** Permanent: the unit can no longer authenticate and is unpaired. */
   async revoke(id: string, actor: DeviceAdminActor): Promise<DeviceRecord> {
     const device = await this.get(id);
     if (device.status === DeviceStatus.REVOKED) return device;
-    return this.unitOfWork.run(async () => {
-      const revoked = await this.devices.update(id, {
+    const revoked = await this.unitOfWork.run(async () => {
+      const updated = await this.devices.update(id, {
         associationId: uuidv7(),
         runtimeHealth: null,
         status: DeviceStatus.REVOKED,
         revokedAt: new Date(),
         pairedUserId: null,
         pairedAt: null,
+        connectedAt: null,
       });
-      await this.record('DEVICE_REVOKED', id, actor);
-      return revoked;
+      await this.record('DEVICE_REVOKED', id, actor, {
+        userId: device.pairedUserId,
+      });
+      return updated;
     });
+    if (device.pairedUserId) {
+      await this.tell(device.pairedUserId, { type: 'CABIN_UNIT_UNASSIGNED' });
+    }
+    return revoked;
   }
 
   /** The previous secret stops working immediately. */
@@ -192,6 +224,20 @@ export class DevicesService {
       ...(firmwareVersion ? { firmwareVersion } : {}),
       runtimeHealth: runtimeHealth ?? null,
     });
+  }
+
+  /** Best effort, after the change is committed: it never undoes it. */
+  private async tell(
+    userId: string,
+    message: NotificationMessage,
+  ): Promise<void> {
+    try {
+      await this.notifications.notify(userId, message);
+    } catch (error) {
+      this.logger.error(
+        `Notification ${message.type} failed: ${String(error)}`,
+      );
+    }
   }
 
   private record(

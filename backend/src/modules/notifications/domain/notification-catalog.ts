@@ -16,6 +16,9 @@ export type NotificationMessage =
   | { type: 'OWN_ALERT_ESCALATED'; incidentId: string }
   | { type: 'OWN_ALERT_AUTO_CLOSED'; incidentId: string }
   | { type: 'CABIN_UNIT_OFFLINE' }
+  | { type: 'CABIN_UNIT_ASSIGNED'; serialNumber: string }
+  | { type: 'CABIN_UNIT_UNASSIGNED' }
+  | { type: 'CAR_CONNECTED' }
   | { type: 'CAR_PULLING_OVER' }
   | { type: 'FAMILY_CAR_PULLING_OVER'; memberName: string }
   | { type: 'CAR_PARKED_SAFELY' }
@@ -89,6 +92,30 @@ export function composeNotification(
         title: 'Cabin unit offline',
         body: 'Your cabin unit stopped reporting. Check that it has power and a connection.',
         link: '/home',
+      };
+    case 'CABIN_UNIT_ASSIGNED':
+      return {
+        ...base,
+        category: safety,
+        title: 'Your cabin unit is ready to connect',
+        body: `Unit ${message.serialNumber} is assigned to you. Open My car next to the car to connect it.`,
+        link: '/car',
+      };
+    case 'CABIN_UNIT_UNASSIGNED':
+      return {
+        ...base,
+        category: safety,
+        title: 'Cabin unit removed',
+        body: 'Your administrator removed your cabin unit. Mediane no longer watches this car.',
+        link: '/car',
+      };
+    case 'CAR_CONNECTED':
+      return {
+        ...base,
+        category: safety,
+        title: 'Your car is online',
+        body: 'Mediane received its first status. Setup is complete.',
+        link: '/car',
       };
     case 'CAR_PULLING_OVER':
       return {

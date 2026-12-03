@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { SessionInvalidError } from '../../auth/domain/auth.errors';
 import { DevicesService } from '../../devices/application/devices.service';
-import type { DeviceRecord } from '../../devices/domain/device';
+import { type DeviceRecord, DeviceSetup } from '../../devices/domain/device';
 import {
   MONITORING_FRESHNESS_MS,
   monitoringState,
@@ -43,6 +43,8 @@ function deviceState(
       lastSeenAt !== null &&
       now.getTime() - lastSeenAt.getTime() <= DEVICE_ONLINE_WINDOW_MS,
     lastSeenAt,
+    setup: device?.setup ?? DeviceSetup.UNASSIGNED,
+    serialNumber: device?.serialNumber ?? null,
   };
 }
 

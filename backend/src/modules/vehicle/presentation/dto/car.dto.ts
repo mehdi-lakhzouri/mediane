@@ -16,6 +16,7 @@ import {
   DRIVE_OFFLINE,
   type ReportedState,
 } from '../../domain/car';
+import { DeviceSetup } from '../../../devices/domain/device';
 
 const REPORTED_STATES = [...CAR_STATES, DRIVE_OFFLINE];
 const COMMAND_KINDS = Object.values(CarCommandKind);
@@ -151,8 +152,28 @@ export class CarTimelineEntryResponse {
   @ApiProperty() occurredAt!: Date;
 }
 
+class AssignedUnitResponse {
+  @ApiProperty({ example: 'CG-012' }) serialNumber!: string;
+  @ApiProperty() label!: string;
+}
+
 export class DriverCarResponse extends CarViewResponse {
-  @ApiProperty() paired!: boolean;
+  @ApiProperty({ description: 'A unit is assigned to this driver' })
+  paired!: boolean;
+  @ApiProperty({
+    enum: Object.values(DeviceSetup),
+    description:
+      'UNASSIGNED: wait for an administrator. NETWORK_PENDING: connect the car. CONNECTED: the car reported since the assignment.',
+  })
+  setup!: DeviceSetup;
+  @ApiProperty({
+    type: AssignedUnitResponse,
+    nullable: true,
+    description:
+      'The app compares this serial with the one the car gives over Bluetooth before setting up its network.',
+  })
+  unit!: AssignedUnitResponse | null;
+  @ApiProperty({ type: Date, nullable: true }) connectedAt!: Date | null;
   @ApiProperty({ type: [CarTimelineEntryResponse] })
   timeline!: CarTimelineEntryResponse[];
 }
