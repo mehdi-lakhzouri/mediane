@@ -19,6 +19,7 @@ import {
   Inbox,
   Info,
   Link2,
+  Plus,
   Search,
   Server,
   Settings2,
@@ -47,6 +48,7 @@ import {
   SummaryVisual,
 } from "../../components/dashboard/detail-sheet";
 import { LiveRefresh } from "../../components/dashboard/live-refresh";
+import { useToast } from "../../components/dashboard/toast-provider";
 import {
   headerMotion,
   rowMotion,
@@ -59,6 +61,14 @@ import {
   type AdminDevice,
 } from "../../../lib/api/admin-devices";
 import { useFormatters, useMessages } from "../../../lib/i18n/locale-provider";
+import {
+  DeviceActions,
+  RegisterDeviceDialog,
+  SecretDialog,
+  SetupBadge,
+  SetupSteps,
+} from "./device-admin";
+import { deviceAdminMessages } from "./device-admin.messages";
 import { healthMessages } from "./health-screen.messages";
 import { DETECTORS, deviceHealth, type DetectorState } from "./health-status";
 import { HealthStats } from "./health-stats";
@@ -70,7 +80,9 @@ type CoverageFilter =
   | "ATTENTION"
   | "READY"
   | "WARMING_UP"
-  | "DEGRADED";
+  | "DEGRADED"
+  | "UNASSIGNED"
+  | "NETWORK_PENDING";
 const DETECTOR_ICONS = {
   cardiac: HeartPulse,
   seizure: Activity,
@@ -83,6 +95,8 @@ const priority: Record<DetectorState, number> = {
   WARMING_UP: 3,
   READY: 4,
 };
+
+const setupRank = { UNASSIGNED: 0, NETWORK_PENDING: 1, CONNECTED: 2 } as const;
 
 function StatusBadge({ state }: { state: DetectorState }) {
   const t = useMessages(healthMessages);
@@ -117,7 +131,14 @@ function StatusBadge({ state }: { state: DetectorState }) {
 
 export function HealthScreen() {
   const t = useMessages(healthMessages);
+  const admin = useMessages(deviceAdminMessages);
   const format = useFormatters();
+  const toast = useToast();
+  const [registerOpen, setRegisterOpen] = useState(false);
+  const [issued, setIssued] = useState<{
+    serialNumber: string;
+    secret: string;
+  } | null>(null);
   const [snapshot, setSnapshot] = useState<{
     items: AdminDevice[];
     at: number;
@@ -180,6 +201,26 @@ export function HealthScreen() {
 
   const stale = error || !!(snapshot && now - snapshot.at > 45_000);
   const devices = useMemo(() => snapshot?.items ?? [], [snapshot]);
+  /** Serial of each driver's unit: a driver carries one unit at most. */
+  const unitOf = useMemo(
+    () =>
+      new Map(
+        devices
+          .filter((device) => device.pairedUserId)
+          .map((device) => [device.pairedUserId!, device.serialNumber]),
+      ),
+    [devices],
+  );
+  /** An action's answer replaces the row at once, before the next poll. */
+  const replaceDevice = (updated: AdminDevice) =>
+    setSnapshot((previous) => ({
+      at: previous?.at ?? Date.now(),
+      items: previous?.items.some((device) => device.id === updated.id)
+        ? previous.items.map((device) =>
+            device.id === updated.id ? updated : device,
+          )
+        : [...(previous?.items ?? []), updated],
+    }));
   const filtered = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
     const matches = devices.filter((device) => {
@@ -195,7 +236,9 @@ export function HealthScreen() {
       return (
         (!query || haystack.includes(query)) &&
         (coverage === "ALL" ||
-          (coverage === "ONLINE"
+          (coverage === "UNASSIGNED" || coverage === "NETWORK_PENDING"
+            ? device.status === "ACTIVE" && device.setup === coverage
+            : coverage === "ONLINE"
             ? health.online
             : coverage === "OFFLINE"
               ? !health.online
@@ -212,6 +255,8 @@ export function HealthScreen() {
           return device.pairedDriver ? fullName(device.pairedDriver) : "";
         case "coverage":
           return priority[health.state];
+        case "setup":
+          return device.status === "REVOKED" ? -1 : setupRank[device.setup];
         case "queue":
           return health.queue ?? -1;
         case "lastSeen":
@@ -310,6 +355,26 @@ export function HealthScreen() {
               <UserRound className="size-4" />
               {device.pairedUserId ? t.unknown : t.unpaired}
             </span>
+          ),
+      },
+      {
+        id: "setup",
+        accessorFn: (device) => device.setup,
+        header: admin.setup.column,
+        size: 170,
+        enableSorting: true,
+        cell: ({ row: { original: device } }) =>
+          device.status === "REVOKED" ? (
+            <Badge variant="danger" className="text-[11px]">
+              {t.revokedLabel}
+            </Badge>
+          ) : (
+            <div className="min-w-0 space-y-1.5 [table_&]:min-w-[140px]">
+              <SetupBadge setup={device.setup} />
+              <p className="max-w-48 text-[11px] leading-relaxed text-muted-foreground">
+                {admin.setup.hints[device.setup]}
+              </p>
+            </div>
           ),
       },
       {
@@ -413,7 +478,7 @@ export function HealthScreen() {
         ),
       },
     ],
-    [t, format, now, stale],
+    [t, admin, format, now, stale],
   );
 
   return (
@@ -434,8 +499,15 @@ export function HealthScreen() {
         </motion.div>
         <motion.div
           variants={headerMotion.drivers.actions}
-          className="shrink-0"
+          className="flex shrink-0 flex-wrap items-center gap-3"
         >
+          <Button
+            onClick={() => setRegisterOpen(true)}
+            className="h-10 rounded-[9px] px-4 shadow-[0_5px_14px_rgba(48,71,217,.2)]"
+          >
+            <Plus />
+            {admin.register.open}
+          </Button>
           <LiveRefresh
             fetching={fetching}
             stale={stale}
@@ -525,6 +597,12 @@ export function HealthScreen() {
                   <SelectItem value="READY">{t.ready}</SelectItem>
                   <SelectItem value="WARMING_UP">{t.warming}</SelectItem>
                   <SelectItem value="DEGRADED">{t.degraded}</SelectItem>
+                  <SelectItem value="UNASSIGNED">
+                    {admin.setup.UNASSIGNED}
+                  </SelectItem>
+                  <SelectItem value="NETWORK_PENDING">
+                    {admin.setup.NETWORK_PENDING}
+                  </SelectItem>
                 </SelectContent>
               </Select>
               {hasFilters && (
@@ -564,7 +642,7 @@ export function HealthScreen() {
                     ? t.noResultsHint
                     : t.emptyHint}
               </p>
-              {hasFilters && (
+              {hasFilters ? (
                 <Button
                   variant="outline"
                   onClick={clearFilters}
@@ -572,6 +650,13 @@ export function HealthScreen() {
                 >
                   {t.clear}
                 </Button>
+              ) : (
+                snapshot && (
+                  <Button onClick={() => setRegisterOpen(true)} className="mt-2">
+                    <Plus />
+                    {admin.register.open}
+                  </Button>
+                )
               )}
             </div>
           }
@@ -598,9 +683,24 @@ export function HealthScreen() {
             online={deviceHealth(selected, now).online}
             stale={stale}
             safeDate={safeDate}
+            unitOf={unitOf}
+            onChanged={replaceDevice}
+            onSecret={setIssued}
           />
         )}
       </DetailSheet>
+
+      <RegisterDeviceDialog
+        open={registerOpen}
+        onOpenChange={setRegisterOpen}
+        onRegistered={({ device, secret }) => {
+          replaceDevice(device);
+          toast.success(admin.register.done(device.serialNumber));
+          setIssued({ serialNumber: device.serialNumber, secret });
+          setDetailId(device.id);
+        }}
+      />
+      <SecretDialog issued={issued} onClose={() => setIssued(null)} />
     </motion.div>
   );
 }
@@ -612,14 +712,21 @@ function DeviceDetails({
   online,
   stale,
   safeDate,
+  unitOf,
+  onChanged,
+  onSecret,
 }: {
   device: AdminDevice;
   health: ReturnType<typeof deviceHealth>;
   online: boolean;
   stale: boolean;
   safeDate: (date: string | null | undefined) => string;
+  unitOf: ReadonlyMap<string, string>;
+  onChanged: (device: AdminDevice) => void;
+  onSecret: (issued: { serialNumber: string; secret: string }) => void;
 }) {
   const t = useMessages(healthMessages);
+  const admin = useMessages(deviceAdminMessages);
   const format = useFormatters();
   return (
     <>
@@ -629,7 +736,12 @@ function DeviceDetails({
         subtitle={
           <span className="font-mono text-[13px]">{device.serialNumber}</span>
         }
-        badges={<StatusBadge state={health.state} />}
+        badges={
+          <>
+            {device.status === "ACTIVE" && <SetupBadge setup={device.setup} />}
+            <StatusBadge state={health.state} />
+          </>
+        }
       />
       {stale && (
         <p
@@ -666,6 +778,19 @@ function DeviceDetails({
           value={safeDate(device.pairedAt)}
         />
       </DetailSection>
+      {device.status === "ACTIVE" && (
+        <DetailSection icon={Wifi} title={admin.setup.section}>
+          <SetupSteps setup={device.setup} />
+          <p className="mt-3 text-[12px] text-muted-foreground">
+            {admin.setup.hints[device.setup]}
+          </p>
+          <DetailRow
+            icon={Wifi}
+            label={admin.setup.connectedAt}
+            value={safeDate(device.connectedAt)}
+          />
+        </DetailSection>
+      )}
       <DetailSection icon={Wifi} title={t.connection}>
         <DetailRow
           icon={health.online ? Wifi : WifiOff}
@@ -732,6 +857,12 @@ function DeviceDetails({
           value={safeDate(device.createdAt)}
         />
       </DetailSection>
+      <DeviceActions
+        device={device}
+        unitOf={unitOf}
+        onChanged={onChanged}
+        onSecret={onSecret}
+      />
     </>
   );
 }
