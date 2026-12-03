@@ -146,7 +146,8 @@ test("inviting a driver registers and assigns their unit as step 2", async ({
   await expect(secret.getByText("issued-once-secret")).toBeVisible();
   await expect(
     secret.getByText(
-      /python -m gateway\.configure --api \S+ --serial NK-007 --driver "Nour Ben Ali"/,
+      // An absolute URL: the dashboard runs on another machine.
+      /python -m gateway\.configure --api https?:\/\/\S+\/api\/v1 --serial NK-007 --driver "Nour Ben Ali"/,
     ),
   ).toBeVisible();
   expect(state.invited).toEqual([

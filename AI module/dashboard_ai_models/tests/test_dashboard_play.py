@@ -13,6 +13,7 @@ import uvicorn
 from websockets.asyncio.client import connect
 from websockets.exceptions import InvalidStatus
 
+from gateway.client import DeliveryError
 from gateway.outbox import Outbox
 from gateway.units import unit_key
 from server.car_loop import CarLoop
@@ -44,13 +45,43 @@ class Playback:
         await self.send({'type': 'idle'})
 
 
+class FakeConsole:
+    """The administrator session: two drivers, one of them new to this computer."""
+    def __init__(self, api):
+        self.base, self.email = api.rstrip('/'), None
+
+    def login(self, email, password):
+        if password != 'right':
+            from gateway.admin_console import ConsoleError
+            raise ConsoleError('Email, mot de passe ou code incorrect.', 401)
+        self.email = email
+        return True
+
+    def drivers(self):
+        return [{'serial': 'CG-TWO', 'label': 'Two', 'driver': 'Bilel', 'email': 'b@x.test', 'setup': 'CONNECTED'},
+                {'serial': 'CG-NEW', 'label': 'New', 'driver': 'Nour', 'email': 'n@x.test', 'setup': 'NETWORK_PENDING'}]
+
+    def logout(self):
+        self.email = None
+
+
+class RefusingApi:
+    def request(self, method, route, payload=None):
+        raise DeliveryError(401)
+
+
 class DashboardPlayTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.folder = tempfile.TemporaryDirectory()
         self.api = DemoApi()
         self.other = DemoApi()
         self.other.association = 'pair-b'
-        apis = {'CG-DEMO': self.api, 'CG-TWO': self.other}
+        self.fresh = DemoApi()
+        self.fresh.association = 'pair-new'
+        apis = {'CG-DEMO': self.api, 'CG-TWO': self.other, 'CG-NEW': self.fresh}
+
+        def device_client(api, serial, secret, **_):
+            return RefusingApi() if secret == 'wrong-secret' else apis[serial]
         self.box = Outbox(Path(self.folder.name) / 'queue.sqlite')
         boxes = {}
 
@@ -67,6 +98,11 @@ class DashboardPlayTests(unittest.IsolatedAsyncioTestCase):
                   'secret': 'second-test-secret', 'associationId': 'pair-b', 'driver': 'Bilel'}
         self.keys = [unit_key(config), unit_key(second)]
         self.activated = []
+        self.stored = dict(zip(self.keys, (config, second)))
+
+        def save(unit):
+            self.stored[unit_key(unit)] = unit
+            return unit_key(unit)
         manifest = {model: {'sha256': 'a' * 64} for model in ('Cardiac', 'Seizure', 'Stroke')}
         self.patches = [
             patch.object(self.module, 'verified_manifest', return_value=manifest),
@@ -75,14 +111,20 @@ class DashboardPlayTests(unittest.IsolatedAsyncioTestCase):
             patch.object(self.module, 'CarLoop', Playback),
             patch.dict('os.environ', {'ROBOT_PORT': 'off'}),
             patch.object(self.module, 'load_config', return_value=config),
-            patch.object(self.module, 'list_units', return_value=dict(zip(self.keys, (config, second)))),
+            patch.object(self.module, 'list_units', side_effect=lambda: dict(self.stored)),
+            patch.object(self.module, 'save_unit', side_effect=save),
+            patch.object(self.module, 'AdminConsole', FakeConsole),
+            patch.object(self.module, 'DeviceClient', side_effect=device_client),
+            patch.object(self.module, 'console_api', return_value=None),
+            patch.object(self.module, 'remember_console_api'),
             patch.object(self.module, 'set_active', side_effect=self.activated.append),
             patch('gateway.dashboard.verified_manifest', return_value=manifest),
-            patch('gateway.dashboard.DeviceClient', side_effect=lambda api, serial, secret, **_: apis[serial]),
+            patch('gateway.dashboard.DeviceClient', side_effect=device_client),
             patch('gateway.dashboard.Outbox', side_effect=outbox),
         ]
         for item in self.patches:
             item.start()
+        self.module.console.update(client=None, drivers=[], error=None, mfa=False)
         self.listener = socket.socket()
         self.listener.bind(('127.0.0.1', 0))
         self.listener.setblocking(False)
@@ -175,6 +217,46 @@ class DashboardPlayTests(unittest.IsolatedAsyncioTestCase):
                 loop.task.cancel()
                 loop.task = None
         self.assertEqual(self.activated, [])
+
+    async def test_signed_in_admin_lists_drivers_and_pastes_a_new_secret_once(self):
+        new_key = unit_key({'api': 'https://api.example.com/api/v1', 'serial': 'CG-NEW'})
+        async with connect(f'ws://{self.address}/ws', origin=f'http://{self.address}') as ws:
+            await self.opened(ws)
+            await ws.send(json.dumps({'cmd': 'console_login', 'api': 'https://api.example.com/api/v1',
+                                      'email': 'admin@x.test', 'password': 'wrong'}))
+            refused = await self.next_of(ws, 'units')
+            self.assertFalse(refused['console']['signedIn'])
+            self.assertIn('mot de passe', refused['console']['error'])
+
+            await ws.send(json.dumps({'cmd': 'console_login', 'api': 'https://api.example.com/api/v1',
+                                      'email': 'admin@x.test', 'password': 'right'}))
+            listed = await self.next_of(ws, 'units')
+            self.assertNotIn('right', json.dumps(listed))
+            self.assertTrue(listed['console']['signedIn'])
+            by_serial = {u['serial']: u for u in listed['units']}
+            self.assertEqual(sorted(by_serial), ['CG-DEMO', 'CG-NEW', 'CG-TWO'])
+            self.assertTrue(by_serial['CG-TWO']['configured'])     # listed and already stored here
+            self.assertFalse(by_serial['CG-NEW']['configured'])
+
+            await ws.send(json.dumps({'cmd': 'select_unit', 'unit': new_key}))
+            self.assertIn('Collez', (await self.next_of(ws, 'error'))['text'])
+            await ws.send(json.dumps({'cmd': 'add_unit', 'unit': new_key, 'secret': 'wrong-secret'}))
+            self.assertIn('refusé', (await self.next_of(ws, 'error'))['text'])
+            self.assertNotIn(new_key, self.stored)
+
+            await ws.send(json.dumps({'cmd': 'add_unit', 'unit': new_key, 'secret': 'nour-test-secret'}))
+            chosen = await self.next_of(ws, 'units', lambda m: m['active'] == new_key)
+            self.assertTrue({u['serial']: u for u in chosen['units']}['CG-NEW']['configured'])
+            self.assertEqual(self.stored[new_key]['associationId'], 'pair-new')
+            self.assertEqual(self.stored[new_key]['driver'], 'Nour')
+            await ws.send(json.dumps({'cmd': 'play', 'scenario': 'Stroke'}))
+            await self.next_of(ws, 'gateway', lambda m: m['serial'] == 'CG-NEW' and m['sent'] == 1)
+            await ws.send(json.dumps({'cmd': 'stop'}))
+
+            await ws.send(json.dumps({'cmd': 'console_logout'}))
+            out = await self.next_of(ws, 'units', lambda m: not m['console']['signedIn'])
+            self.assertEqual(sorted(u['serial'] for u in out['units']), ['CG-DEMO', 'CG-NEW', 'CG-TWO'])
+        self.assertEqual(self.fresh.events[0]['ai']['associationId'], 'pair-new')
 
     async def test_unrelated_website_cannot_trigger_demo(self):
         with self.assertRaises(InvalidStatus):

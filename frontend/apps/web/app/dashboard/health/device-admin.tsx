@@ -39,7 +39,7 @@ import {
   type DeviceWithSecret,
 } from "../../../lib/api/admin-devices";
 import { listUsers, type AdminUser } from "../../../lib/api/admin-users";
-import { apiBaseUrl } from "../../../lib/api/client";
+import { deviceApiUrl } from "../../../lib/api/client";
 import { useErrorText } from "../../../lib/i18n/api-errors";
 import { useMessages } from "../../../lib/i18n/locale-provider";
 import {
@@ -412,7 +412,7 @@ export function SecretDialog({
 
   // Adds the unit to the AI dashboard's driver list (gateway/configure.py).
   const command = issued?.driverName
-    ? `python -m gateway.configure --api ${apiBaseUrl()} --serial ${issued.serialNumber} --driver "${issued.driverName.replace(/"/g, "")}"`
+    ? `python -m gateway.configure --api ${deviceApiUrl()} --serial ${issued.serialNumber} --driver "${issued.driverName.replace(/"/g, "")}"`
     : null;
 
   async function copy(what: "secret" | "command") {

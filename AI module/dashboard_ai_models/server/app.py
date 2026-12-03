@@ -14,7 +14,10 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from gateway.dashboard import DashboardGateway, load_config
-from gateway.units import list_units, public, set_active, unit_key
+from gateway.admin_console import AdminConsole, ConsoleError
+from gateway.client import DeviceClient, DeliveryError
+from gateway.units import (console_api, list_units, public, remember_console_api,
+                           save_unit, set_active, unit_key)
 from gateway.replay import verified_manifest
 from pipeline.scenarios import ROOT, build_scenarios
 from .car_loop import CarLoop, clean
@@ -84,13 +87,97 @@ def cloud_of(config):
 ENV_UNIT = ('CABINGUARD_API_URL', 'CABINGUARD_DEVICE_SERIAL', 'CABINGUARD_DEVICE_SECRET')
 
 
+# Administrator session used to list the drivers (in memory only, see gateway/admin_console.py).
+console = {'client': None, 'drivers': [], 'error': None, 'mfa': False}
+
+
+def console_entries():
+    """Drivers of the signed-in API, keyed like the keyring so both lists merge."""
+    client = console['client']
+    if client is None:
+        return {}
+    return {unit_key({'api': client.base, 'serial': d['serial']}): {**d, 'api': client.base}
+            for d in console['drivers']}
+
+
 def units_message(gateway):
-    """The driver list for the page: label, serial and API of each unit, no secret."""
+    """The driver list for the page: name, serial and API of each unit, never a secret.
+
+    Drivers listed by the API come first; `configured` says whether this computer
+    already holds their unit's secret. Units configured here but not listed follow.
+    """
     units = list_units()
     config = gateway.config
     active = unit_key(config) if config.get('api') and config.get('serial') else None
+    entries = []
+    listed = console_entries()
+    for key, d in listed.items():
+        entries.append({'key': key, 'api': d['api'], 'serial': d['serial'], 'driver': d['driver'],
+                        'email': d['email'], 'setup': d['setup'], 'configured': key in units})
+    for key, unit in units.items():
+        if key not in listed:
+            entries.append({**public(key, unit), 'configured': True})
+    client = console['client']
+    default_api = console_api() or (config.get('api') if config.get('api') else None)
     return {'type': 'units', 'active': active, 'locked': any(os.environ.get(n) for n in ENV_UNIT),
-            'units': [public(key, unit) for key, unit in units.items()]}
+            'units': entries,
+            'console': {'signedIn': bool(client and client.email and not console['mfa']),
+                        'mfa': console['mfa'], 'email': client.email if client else None,
+                        'api': client.base if client else default_api, 'error': console['error']}}
+
+
+async def console_command(cmd):
+    """Sign-in, authenticator code, refresh and sign-out of the administrator session."""
+    kind = cmd.get('cmd')
+    console['error'] = None
+    try:
+        if kind == 'console_login':
+            api = str(cmd.get('api') or '').strip()
+            client = AdminConsole(api)
+            console.update(client=client, drivers=[], mfa=False)
+            done = await asyncio.to_thread(client.login, str(cmd.get('email') or '').strip(),
+                                           str(cmd.get('password') or ''))
+            remember_console_api(client.base)
+            if not done:
+                console['mfa'] = True
+                return
+        elif kind == 'console_mfa':
+            if console['client'] is None:
+                raise ConsoleError('Reconnectez-vous.')
+            await asyncio.to_thread(console['client'].complete_mfa, str(cmd.get('code') or '').strip())
+            console['mfa'] = False
+        elif kind == 'console_logout':
+            if console['client'] is not None:
+                await asyncio.to_thread(console['client'].logout)
+            console.update(client=None, drivers=[], mfa=False)
+            return
+        if console['client'] is not None and not console['mfa']:
+            console['drivers'] = await asyncio.to_thread(console['client'].drivers)
+    except (ConsoleError, ValueError) as exc:
+        console['error'] = str(exc)
+        if getattr(exc, 'status', None) == 401 and kind != 'console_mfa':
+            console.update(client=None, drivers=[], mfa=False)
+
+
+async def add_unit(key, secret):
+    """Stores the pasted secret of a listed driver's unit, once the API accepts it."""
+    driver = console_entries().get(key)
+    if driver is None:
+        return 'Conducteur introuvable. Rafraîchissez la liste.'
+    secret = secret.strip()
+    try:
+        client = DeviceClient(driver['api'], driver['serial'], secret)
+        session = await asyncio.to_thread(client.request, 'GET', '/device/ai/session')
+    except ValueError:
+        return 'Ce n’est pas un secret de boîtier (43 caractères base64url).'
+    except DeliveryError as exc:
+        return (f'Secret refusé par l’API pour {driver["serial"]}.' if exc.status in (401, 403)
+                else f'API injoignable (HTTP {exc.status or "hors ligne"}).')
+    if not session.get('paired') or not session.get('associationId'):
+        return f'{driver["serial"]} n’est plus associé à un conducteur.'
+    save_unit({'api': driver['api'], 'serial': driver['serial'], 'secret': secret,
+               'associationId': session['associationId'], 'driver': driver['driver']})
+    return await select_unit(key)
 
 
 async def select_unit(key):
@@ -104,6 +191,8 @@ async def select_unit(key):
         return 'Impossible de changer de conducteur pendant une alerte.'
     config = list_units().get(key)
     if config is None:
+        if key in console_entries():
+            return 'Collez d’abord le secret du boîtier de ce conducteur.'
         return 'Boîtier inconnu. Ajoutez-le avec python -m gateway.configure.'
     old = app.state.gateway
     if old.config.get('api') and old.config.get('serial') and unit_key(old.config) == key:
@@ -174,10 +263,15 @@ async def websocket(ws: WebSocket):
                     await loop.stop()
                 elif cmd.get("cmd") in ("robot_start", "robot_cancel", "robot_reset"):
                     await app.state.robot.command(cmd["cmd"][len("robot_"):])
-                elif cmd.get("cmd") == "select_unit":
-                    problem = await select_unit(str(cmd.get("unit") or ""))
+                elif cmd.get("cmd") in ("select_unit", "add_unit"):
+                    unit = str(cmd.get("unit") or "")
+                    problem = (await add_unit(unit, str(cmd.get("secret") or "")) if cmd["cmd"] == "add_unit"
+                               else await select_unit(unit))
                     if problem:
                         await ws.send_text(encode({"type": "error", "text": problem}))
+                    await broadcast(units_message(app.state.gateway))
+                elif cmd.get("cmd") in ("console_login", "console_mfa", "console_refresh", "console_logout"):
+                    await console_command(cmd)
                     await broadcast(units_message(app.state.gateway))
                 elif cmd.get("cmd") == "robot_port":
                     await app.state.robot.select(cmd.get("port"))

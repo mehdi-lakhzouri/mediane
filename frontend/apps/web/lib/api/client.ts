@@ -14,9 +14,13 @@
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000/api/v1";
 
-/** The API this console talks to, e.g. for commands an administrator copies. */
-export function apiBaseUrl(): string {
-  return API_BASE_URL;
+/**
+ * Absolute API URL for commands an administrator runs on another machine.
+ * In production the browser reaches the API through this site's /api/v1
+ * proxy, which other machines cannot use.
+ */
+export function deviceApiUrl(): string {
+  return process.env.NEXT_PUBLIC_DEVICE_API_URL ?? API_BASE_URL;
 }
 
 const CSRF_HEADER = "X-CSRF-Token";

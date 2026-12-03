@@ -92,10 +92,17 @@ gitignored `.gateway/units/` folder. Keep that folder private. The optional `--d
 value is the name shown in the page; the backend's device pairing determines the recipient.
 The secret is never sent to the browser.
 
-**Several drivers.** Run the command once per unit (the web console prints it, with
-the serial and the driver's name, when an administrator invites a driver with a new
-unit). The page then lists every configured unit under *Envoyer à*: pick the driver
-whose history receives the next detections, and the car reached over WiFi follows.
+**Several drivers.** Open *Liste des conducteurs* on the page and sign in with an
+administrator account of the API (authenticator code if enabled). *Envoyer à* then
+lists every driver who has an active unit in that deployment. A driver marked
+*secret à coller* has never been used from this computer: paste their unit's secret
+(shown once when the unit was created or its secret renewed) and the page checks it
+with the API, stores it in `.gateway/units/` and switches to that driver. Next time
+they are picked directly. The password is never stored and the administrator session
+lives in memory only, until the dashboard stops; only the API address is remembered
+(`.gateway/console.json`). `gateway.configure` still adds a unit from the command line.
+
+Pick the driver whose history receives the next detections; the car reached over WiFi follows.
 The choice is kept in `.gateway/active.json`. It cannot change while a scenario plays
 or during an alert. Single-unit files of older versions (`.gateway/dashboard*.json`)
 are added to the list on the first start.

@@ -15,6 +15,8 @@ from .replay import ROOT
 GATEWAY_DIR = ROOT / '.gateway'
 UNITS_DIR = GATEWAY_DIR / 'units'
 ACTIVE_PATH = GATEWAY_DIR / 'active.json'
+# Last API the administrator signed in to (an address, nothing secret).
+CONSOLE_PATH = GATEWAY_DIR / 'console.json'
 # Single-unit files written before the keyring; imported once, left untouched.
 LEGACY_GLOB = 'dashboard*.json'
 
@@ -92,3 +94,15 @@ def set_active(key):
 def public(key, config):
     """What the page may see: never the secret."""
     return {'key': key, 'api': config['api'], 'serial': config['serial'], 'driver': config.get('driver')}
+
+
+def console_api():
+    try:
+        api = json.loads(CONSOLE_PATH.read_text(encoding='utf-8')).get('api')
+    except (OSError, ValueError, AttributeError):
+        return None
+    return api if isinstance(api, str) else None
+
+
+def remember_console_api(api):
+    write_private(CONSOLE_PATH, {'api': api})
