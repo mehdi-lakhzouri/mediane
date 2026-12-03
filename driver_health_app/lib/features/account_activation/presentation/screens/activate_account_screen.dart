@@ -8,6 +8,7 @@ import 'package:driver_health_app/core/presentation/widgets/cabinguard_text_fiel
 import 'package:driver_health_app/core/presentation/widgets/gradient_button.dart';
 import 'package:driver_health_app/core/presentation/widgets/inline_message.dart';
 import 'package:driver_health_app/core/theme/app_colors.dart';
+import 'package:driver_health_app/core/theme/app_typography.dart';
 import 'package:driver_health_app/features/account_activation/presentation/controllers/account_activation_controller.dart';
 import 'package:driver_health_app/features/password_recovery/presentation/widgets/recovery_hero.dart';
 import 'package:flutter/material.dart';
@@ -197,11 +198,7 @@ class _Activated extends StatelessWidget {
           child: const Text(
             'You’re all set',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 30,
-              fontWeight: FontWeight.w900,
-            ),
+            style: AppType.display,
           ),
         ),
         const SizedBox(height: 10),

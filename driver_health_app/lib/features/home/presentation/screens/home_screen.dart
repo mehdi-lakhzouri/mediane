@@ -9,6 +9,7 @@ import 'package:driver_health_app/core/presentation/widgets/cabinguard_brand.dar
 import 'package:driver_health_app/core/presentation/widgets/inline_message.dart';
 import 'package:driver_health_app/core/presentation/widgets/surface_card.dart';
 import 'package:driver_health_app/core/theme/app_colors.dart';
+import 'package:driver_health_app/core/theme/app_typography.dart';
 import 'package:driver_health_app/features/driver_profile/presentation/widgets/profile_avatar_view.dart';
 import 'package:driver_health_app/features/home/domain/entities/dashboard.dart';
 import 'package:driver_health_app/features/home/presentation/controllers/dashboard_providers.dart';
@@ -358,12 +359,7 @@ class _Greeting extends StatelessWidget {
                 ),
               ],
             ),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 30,
-              fontWeight: FontWeight.w900,
-              letterSpacing: -0.6,
-            ),
+            style: AppType.display,
           ),
         ),
         const SizedBox(height: 4),

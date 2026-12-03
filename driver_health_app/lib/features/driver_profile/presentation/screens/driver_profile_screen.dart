@@ -10,6 +10,7 @@ import 'package:driver_health_app/core/presentation/widgets/step_indicator.dart'
 import 'package:driver_health_app/core/session/session_providers.dart';
 import 'package:driver_health_app/core/state/data_changes.dart';
 import 'package:driver_health_app/core/theme/app_colors.dart';
+import 'package:driver_health_app/core/theme/app_typography.dart';
 import 'package:driver_health_app/features/driver_profile/domain/entities/driver_profile.dart';
 import 'package:driver_health_app/features/driver_profile/presentation/controllers/profile_providers.dart';
 import 'package:driver_health_app/features/driver_profile/presentation/controllers/profile_setup_controller.dart';
@@ -177,12 +178,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
             child: Text(
               editing ? 'Personal details' : 'Complete your profile',
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 30,
-                fontWeight: FontWeight.w900,
-                letterSpacing: -0.6,
-              ),
+              style: AppType.display,
             ),
           ),
           const SizedBox(height: 8),

@@ -8,6 +8,7 @@ import 'package:driver_health_app/core/security/secret_screen_guard.dart';
 import 'package:driver_health_app/core/session/session_providers.dart';
 import 'package:driver_health_app/core/state/data_changes.dart';
 import 'package:driver_health_app/core/theme/app_colors.dart';
+import 'package:driver_health_app/core/theme/app_typography.dart';
 import 'package:driver_health_app/features/security/domain/entities/mfa.dart';
 import 'package:driver_health_app/features/security/presentation/controllers/mfa_controllers.dart';
 import 'package:flutter/material.dart';
@@ -310,7 +311,7 @@ class _CodeColumn extends StatelessWidget {
                 code,
                 style: const TextStyle(
                   color: Colors.white,
-                  fontFamily: 'monospace',
+                  fontFamily: AppFonts.mono,
                   fontFamilyFallback: ['Menlo', 'Courier'],
                   fontSize: 17,
                   letterSpacing: 1.5,

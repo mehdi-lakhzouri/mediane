@@ -11,6 +11,7 @@ import 'package:driver_health_app/core/session/auth_state.dart';
 import 'package:driver_health_app/core/session/session_providers.dart';
 import 'package:driver_health_app/core/state/data_changes.dart';
 import 'package:driver_health_app/core/theme/app_colors.dart';
+import 'package:driver_health_app/core/theme/app_typography.dart';
 import 'package:driver_health_app/features/auth/presentation/controllers/auth_providers.dart';
 import 'package:driver_health_app/features/security/domain/entities/mfa.dart';
 import 'package:driver_health_app/features/security/presentation/controllers/mfa_controllers.dart';
@@ -47,14 +48,7 @@ class SecurityScreen extends ConsumerWidget {
         children: [
           Semantics(
             header: true,
-            child: const Text(
-              'Security',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 32,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
+            child: const Text('Security', style: AppType.display),
           ),
           const SizedBox(height: 6),
           const Text(

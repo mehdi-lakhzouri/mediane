@@ -5,6 +5,7 @@ import 'package:driver_health_app/core/presentation/motion/entrance.dart';
 import 'package:driver_health_app/core/presentation/widgets/cabinguard_background.dart';
 import 'package:driver_health_app/core/session/session_providers.dart';
 import 'package:driver_health_app/core/theme/app_colors.dart';
+import 'package:driver_health_app/core/theme/app_typography.dart';
 import 'package:driver_health_app/features/auth/presentation/controllers/auth_providers.dart';
 import 'package:driver_health_app/features/driver_profile/presentation/controllers/profile_setup_controller.dart';
 import 'package:driver_health_app/features/driver_profile/presentation/widgets/profile_avatar_view.dart';
@@ -50,14 +51,7 @@ class ProfileTabScreen extends ConsumerWidget {
                   children: staggered([
                     Semantics(
                       header: true,
-                      child: const Text(
-                        'Profile',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 32,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
+                      child: const Text('Profile', style: AppType.display),
                     ),
                     const SizedBox(height: 20),
                     Row(

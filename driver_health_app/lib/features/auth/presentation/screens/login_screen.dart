@@ -7,6 +7,7 @@ import 'package:driver_health_app/core/presentation/widgets/cabinguard_text_fiel
 import 'package:driver_health_app/core/presentation/widgets/gradient_button.dart';
 import 'package:driver_health_app/core/presentation/widgets/inline_message.dart';
 import 'package:driver_health_app/core/theme/app_colors.dart';
+import 'package:driver_health_app/core/theme/app_typography.dart';
 import 'package:driver_health_app/features/auth/domain/entities/login_result.dart';
 import 'package:driver_health_app/features/auth/presentation/controllers/login_controller.dart';
 import 'package:driver_health_app/features/auth/presentation/screens/mfa_verification_screen.dart';
@@ -94,12 +95,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 child: const Text(
                   'Welcome back',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 34,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -0.8,
-                  ),
+                  style: AppType.display,
                 ),
               ),
               const SizedBox(height: 8),

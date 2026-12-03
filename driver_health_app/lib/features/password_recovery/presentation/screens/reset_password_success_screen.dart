@@ -4,6 +4,7 @@ import 'package:driver_health_app/app/router/app_routes.dart';
 import 'package:driver_health_app/core/presentation/widgets/auth_panel_layout.dart';
 import 'package:driver_health_app/core/presentation/widgets/gradient_button.dart';
 import 'package:driver_health_app/core/theme/app_colors.dart';
+import 'package:driver_health_app/core/theme/app_typography.dart';
 import 'package:driver_health_app/features/password_recovery/presentation/widgets/recovery_hero.dart';
 import 'package:driver_health_app/features/startup/presentation/controllers/startup_controller.dart';
 import 'package:flutter/material.dart';
@@ -45,12 +46,7 @@ class ResetPasswordSuccessScreen extends ConsumerWidget {
           const Text(
             'You’re ready to sign in',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 31,
-              fontWeight: FontWeight.w900,
-              letterSpacing: -0.7,
-            ),
+            style: AppType.display,
           ),
           const SizedBox(height: 12),
           const Text(

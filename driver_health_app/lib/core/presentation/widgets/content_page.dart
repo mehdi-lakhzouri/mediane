@@ -1,6 +1,7 @@
 import 'package:driver_health_app/core/presentation/motion/entrance.dart';
 import 'package:driver_health_app/core/presentation/widgets/cabinguard_background.dart';
 import 'package:driver_health_app/core/theme/app_colors.dart';
+import 'package:driver_health_app/core/theme/app_typography.dart';
 import 'package:flutter/material.dart';
 
 /// Scrollable content screen over the road artwork: optional back button,
@@ -20,6 +21,7 @@ class ContentPage extends StatelessWidget {
     this.onRefresh,
     this.backgroundAlignment = const Alignment(0, -0.4),
     this.entranceKey,
+    this.critical = false,
     super.key,
   });
 
@@ -35,6 +37,10 @@ class ContentPage extends StatelessWidget {
 
   /// Replays the entrance when it changes.
   final Object? entranceKey;
+
+  /// Alerts and instructions: the title is set in the plain sans instead of
+  /// the display serif, so it reads as information, not as a heading.
+  final bool critical;
 
   @override
   Widget build(BuildContext context) {
@@ -64,12 +70,14 @@ class ContentPage extends StatelessWidget {
             header: true,
             child: Text(
               title,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 32,
-                fontWeight: FontWeight.w900,
-                letterSpacing: -0.6,
-              ),
+              style: critical
+                  ? const TextStyle(
+                      color: Colors.white,
+                      fontSize: 32,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
+                    )
+                  : AppType.display,
             ),
           ),
         ),

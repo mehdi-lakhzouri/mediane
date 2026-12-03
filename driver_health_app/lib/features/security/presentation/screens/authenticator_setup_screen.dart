@@ -8,6 +8,7 @@ import 'package:driver_health_app/core/presentation/widgets/inline_message.dart'
 import 'package:driver_health_app/core/security/secret_screen_guard.dart';
 import 'package:driver_health_app/core/session/session_providers.dart';
 import 'package:driver_health_app/core/theme/app_colors.dart';
+import 'package:driver_health_app/core/theme/app_typography.dart';
 import 'package:driver_health_app/features/security/domain/entities/mfa.dart';
 import 'package:driver_health_app/features/security/presentation/controllers/mfa_controllers.dart';
 import 'package:flutter/material.dart';
@@ -219,7 +220,7 @@ class _AuthenticatorSetupScreenState
                         setup.groupedSecret,
                         style: const TextStyle(
                           color: Colors.white,
-                          fontFamily: 'monospace',
+                          fontFamily: AppFonts.mono,
                           fontFamilyFallback: ['Menlo', 'Courier'],
                           fontSize: 18,
                           letterSpacing: 2,
