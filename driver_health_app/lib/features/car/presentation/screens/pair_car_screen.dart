@@ -8,8 +8,11 @@ import 'package:driver_health_app/core/presentation/widgets/gradient_button.dart
 import 'package:driver_health_app/core/presentation/widgets/inline_message.dart';
 import 'package:driver_health_app/core/presentation/widgets/surface_card.dart';
 import 'package:driver_health_app/core/theme/app_colors.dart';
+import 'package:driver_health_app/core/theme/app_typography.dart';
 import 'package:driver_health_app/features/car/application/car_controller.dart';
+import 'package:driver_health_app/features/car/application/remote_car_provider.dart';
 import 'package:driver_health_app/features/car/data/car_ble_client.dart';
+import 'package:driver_health_app/features/car/domain/car_models.dart';
 import 'package:driver_health_app/features/car/presentation/widgets/car_stage.dart';
 import 'package:driver_health_app/features/car/presentation/widgets/pairing_widgets.dart';
 import 'package:flutter/material.dart';
@@ -84,7 +87,27 @@ class _PairCarScreenState extends ConsumerState<PairCarScreen> {
       _error = null;
     });
     final controller = ref.read(carControllerProvider.notifier);
-    final ok = await controller.connect(id, name: _name(result));
+    String? expected;
+    try {
+      expected = (await ref.read(remoteCarProvider.future)).unitSerial;
+    } on Object {
+      expected = null;
+    }
+    if (!mounted) return;
+    if (expected == null) {
+      setState(() {
+        _pairingId = null;
+        _error =
+            'Mediane could not confirm which unit is yours. Check your '
+            'connection and try again.';
+      });
+      return;
+    }
+    final ok = await controller.connect(
+      id,
+      name: _name(result),
+      expectedSerial: expected,
+    );
     if (!mounted) return;
     if (ok) {
       // Straight to the network settings: the next thing to do after pairing.
@@ -135,6 +158,23 @@ class _PairCarScreenState extends ConsumerState<PairCarScreen> {
   @override
   Widget build(BuildContext context) {
     final empty = _results.isEmpty;
+    final remote = ref.watch(remoteCarProvider).value;
+    if (remote != null && remote.setup == CarSetup.unassigned) {
+      return ContentPage(
+        title: 'Pair my car',
+        subtitle: 'Your administrator assigns the unit first.',
+        onBack: () => context.pop(),
+        children: const [
+          InlineMessage(
+            tone: InlineMessageTone.info,
+            icon: Icons.hourglass_top_rounded,
+            message:
+                'No cabin unit is assigned to you yet. You will be told in '
+                'the app as soon as one is, then you can connect its car.',
+          ),
+        ],
+      );
+    }
     return ContentPage(
       title: 'Pair my car',
       subtitle: 'Keep the phone next to the car while it searches.',
@@ -142,6 +182,10 @@ class _PairCarScreenState extends ConsumerState<PairCarScreen> {
       children: [
         SetupSteps(current: _pairingId == null ? 0 : 1),
         const SizedBox(height: 16),
+        if (remote?.unitSerial case final serial?) ...[
+          _AssignedUnit(serial: serial, label: remote?.unitLabel),
+          const SizedBox(height: 12),
+        ],
         SurfaceCard(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
           child: Column(
@@ -388,6 +432,57 @@ class _Checklist extends StatelessWidget {
             ),
           ),
       ],
+    ),
+  );
+}
+
+/// The unit the driver must find: the car checks it over Bluetooth.
+class _AssignedUnit extends StatelessWidget {
+  const new({required this.serial, this.label});
+
+  final String serial;
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    label: 'Your unit is $serial. Only this car can be set up.',
+    excludeSemantics: true,
+    child: SurfaceCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        children: [
+          const Icon(Icons.verified_rounded, color: AppColors.mint),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label == null || label!.isEmpty ? 'Your unit' : label!,
+                  style: const TextStyle(color: AppColors.slate, fontSize: 13),
+                ),
+                Text(
+                  serial,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontFamily: AppFonts.mono,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Flexible(
+            child: Text(
+              'Only this car can be set up',
+              textAlign: TextAlign.end,
+              style: TextStyle(color: AppColors.slate, fontSize: 12.5),
+            ),
+          ),
+        ],
+      ),
     ),
   );
 }

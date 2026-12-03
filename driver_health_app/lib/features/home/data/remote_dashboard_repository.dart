@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:driver_health_app/core/network/api_envelope.dart';
+import 'package:driver_health_app/features/car/domain/car_models.dart';
 import 'package:driver_health_app/features/driver_profile/domain/entities/driver_profile.dart';
 import 'package:driver_health_app/features/home/domain/entities/dashboard.dart';
 import 'package:driver_health_app/features/safety/data/safety_json.dart';
@@ -85,6 +86,13 @@ class RemoteDashboardRepository {
       },
       devicePaired: device is Map && device['paired'] == true,
       deviceOnline: device is Map && device['online'] == true,
+      deviceSetup: switch (device) {
+        {'setup': final Object setup} => CarSetup.fromApi(setup),
+        // Servers before the setup steps: never nag a paired driver.
+        {'paired': true} => CarSetup.connected,
+        _ => CarSetup.unassigned,
+      },
+      deviceSerial: device is Map ? device['serialNumber'] as String? : null,
       deviceLastSeenAt: device is Map
           ? DateTime.tryParse(device['lastSeenAt'] as String? ?? '')
           : null,

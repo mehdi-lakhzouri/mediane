@@ -8,6 +8,7 @@ class CarInfo {
     required this.firmware,
     required this.mac,
     required this.hasGsmModule,
+    this.serial = '',
   });
 
   factory fromJson(Map<String, dynamic> json) => CarInfo(
@@ -15,12 +16,37 @@ class CarInfo {
     firmware: json['fw'] as String? ?? '',
     mac: json['mac'] as String? ?? '',
     hasGsmModule: json['gsm_module'] as bool? ?? false,
+    serial: json['serial'] as String? ?? '',
   );
 
   final String name;
   final String firmware;
   final String mac;
   final bool hasGsmModule;
+
+  /// The Mediane unit serial the car signs with; empty on firmware older
+  /// than 1.1.0 or before the car was provisioned.
+  final String serial;
+}
+
+/// The three setup steps, as the backend sees them: an administrator
+/// assigns a unit, the driver connects the car, the backend confirms it on
+/// the car's first signed status.
+enum CarSetup {
+  /// No unit assigned yet: nothing the driver can do but wait.
+  unassigned,
+
+  /// Assigned: the driver gives the car its network over Bluetooth.
+  networkPending,
+
+  /// The car reported since the assignment.
+  connected;
+
+  static CarSetup fromApi(Object? value) => switch (value) {
+    'NETWORK_PENDING' => CarSetup.networkPending,
+    'CONNECTED' => CarSetup.connected,
+    _ => CarSetup.unassigned,
+  };
 }
 
 enum NetworkMode { none, wifi, gsm }

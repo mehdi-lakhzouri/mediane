@@ -99,6 +99,8 @@ Map<String, Object?> incidentDetailJson({
 Map<String, Object?> monitoringJson({
   bool paired = true,
   bool online = true,
+  String? setup,
+  String? serialNumber,
   Map<String, Object?>? activeIncident,
   Map<String, Object?>? latestEvent,
 }) => {
@@ -106,6 +108,8 @@ Map<String, Object?> monitoringJson({
     'paired': paired,
     'online': online,
     'lastSeenAt': paired ? iso(DateTime.now()) : null,
+    'setup': ?setup,
+    'serialNumber': ?serialNumber,
   },
   'activeIncident': activeIncident,
   'latestEvent': latestEvent,

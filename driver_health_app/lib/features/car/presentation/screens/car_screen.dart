@@ -11,6 +11,7 @@ import 'package:driver_health_app/features/car/data/remote_car_repository.dart';
 import 'package:driver_health_app/features/car/domain/car_models.dart';
 import 'package:driver_health_app/features/car/presentation/widgets/car_stage.dart';
 import 'package:driver_health_app/features/car/presentation/widgets/car_widgets.dart';
+import 'package:driver_health_app/features/car/presentation/widgets/setup_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -26,16 +27,29 @@ class CarScreen extends ConsumerStatefulWidget {
 }
 
 class _CarScreenState extends ConsumerState<CarScreen> {
+  bool _reconnectTried = false;
+
   @override
   void initState() {
     super.initState();
-    // Reconnect to the paired car when the screen opens.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    // Reconnect to the car this phone knows once the assigned unit is
+    // known, so the car's serial is checked against it.
+    ref.listenManual(remoteCarProvider, (_, next) {
+      final remote = next.value;
+      if (_reconnectTried || remote == null) return;
+      _reconnectTried = true;
       final car = ref.read(carControllerProvider);
-      if (car.paired && car.link != CarLink.connected) {
-        unawaited(ref.read(carControllerProvider.notifier).reconnect());
+      if (remote.setup == CarSetup.unassigned ||
+          !car.paired ||
+          car.link == CarLink.connected) {
+        return;
       }
-    });
+      unawaited(
+        ref
+            .read(carControllerProvider.notifier)
+            .reconnect(expectedSerial: remote.unitSerial),
+      );
+    }, fireImmediately: true);
   }
 
   Future<void> _forget() async {
@@ -60,6 +74,7 @@ class _CarScreenState extends ConsumerState<CarScreen> {
         ? remoteValue
         : null;
     final nearby = car.link == CarLink.connected;
+    final setup = remoteValue?.setup;
 
     // Over Bluetooth the state is fresher: used when the phone is next to it.
     final status = nearby
@@ -87,6 +102,14 @@ class _CarScreenState extends ConsumerState<CarScreen> {
       },
       entranceKey: (car.paired, remoteValue != null),
       children: [
+        if (setup != null && setup != CarSetup.connected) ...[
+          CarSetupTrack(
+            setup: setup,
+            online: remote?.online ?? false,
+            serial: remoteValue?.unitSerial,
+          ),
+          const SizedBox(height: 12),
+        ],
         if (remote?.pendingCommand != null) ...[
           PendingCommandBanner(kind: remote!.pendingCommand!),
           const SizedBox(height: 12),
@@ -118,12 +141,24 @@ class _CarScreenState extends ConsumerState<CarScreen> {
           padding: EdgeInsets.only(left: 4, bottom: 10),
           child: Eyebrow('On this phone'),
         ),
-        if (!car.paired)
-          BluetoothSetupCard(
-            primary: remote == null,
-            onPair: () => unawaited(context.push(AppRoutes.carPair)),
+        if (setup == CarSetup.unassigned && !car.paired)
+          const InlineMessage(
+            tone: InlineMessageTone.info,
+            icon: Icons.hourglass_top_rounded,
+            message:
+                'Bluetooth setup opens once your administrator assigns you a '
+                'cabin unit.',
           )
-        else ...[
+        else if (!car.paired) ...[
+          if (car.error != null) ...[
+            InlineMessage(message: car.error!),
+            const SizedBox(height: 12),
+          ],
+          BluetoothSetupCard(
+            primary: setup != CarSetup.connected,
+            onPair: () => unawaited(context.push(AppRoutes.carPair)),
+          ),
+        ] else ...[
           if (car.error != null) ...[
             InlineMessage(message: car.error!),
             const SizedBox(height: 12),
@@ -132,8 +167,21 @@ class _CarScreenState extends ConsumerState<CarScreen> {
             link: car.link,
             name: car.savedName ?? 'My car',
             firmware: car.info?.firmware,
-            onReconnect: () => unawaited(controller.reconnect()),
+            onReconnect: () => unawaited(
+              controller.reconnect(expectedSerial: remoteValue?.unitSerial),
+            ),
           ),
+          if (car.unverified && remoteValue?.unitSerial != null) ...[
+            const SizedBox(height: 12),
+            InlineMessage(
+              tone: InlineMessageTone.info,
+              icon: Icons.help_outline_rounded,
+              message:
+                  "This car's firmware cannot confirm it is unit "
+                  '${remoteValue!.unitSerial}. Check the label on the car '
+                  'before setting up its network.',
+            ),
+          ],
           if (nearby) ...[
             const SizedBox(height: 12),
             NetworkCard(
@@ -188,7 +236,7 @@ class _CarScreenState extends ConsumerState<CarScreen> {
           ? ('Waiting for the car', 'Connected over Bluetooth.')
           : (
               'No car yet',
-              'Pair the robot car to see it here and set up its network.',
+              'Once a cabin unit is assigned to you, connect its car here.',
             );
     }
     if (remote.online) {

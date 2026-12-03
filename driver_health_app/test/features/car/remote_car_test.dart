@@ -1,4 +1,5 @@
 import 'package:driver_health_app/features/car/data/remote_car_repository.dart';
+import 'package:driver_health_app/features/car/domain/car_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -66,5 +67,36 @@ void main() {
     });
     expect(car.paired, isFalse);
     expect(car.status, isNull);
+  });
+
+  test('reads the setup step and the assigned unit', () {
+    final car = RemoteCar.fromJson({
+      'paired': true,
+      'online': false,
+      'setup': 'NETWORK_PENDING',
+      'unit': {'serialNumber': 'CG-012', 'label': 'Amira car'},
+      'connectedAt': null,
+      'timeline': <Object?>[],
+    });
+    expect(car.setup, CarSetup.networkPending);
+    expect(car.unitSerial, 'CG-012');
+    expect(car.unitLabel, 'Amira car');
+    expect(car.connectedAt, isNull);
+  });
+
+  test('derives the step from servers that do not send it', () {
+    CarSetup setupOf(Map<String, Object?> json) =>
+        RemoteCar.fromJson({'online': false, ...json}).setup;
+    expect(setupOf({'paired': false}), CarSetup.unassigned);
+    expect(setupOf({'paired': true}), CarSetup.networkPending);
+    expect(
+      setupOf({'paired': true, 'reportedAt': '2026-12-02T10:00:04.000Z'}),
+      CarSetup.connected,
+    );
+  });
+
+  test('reads the serial the car gives over Bluetooth', () {
+    expect(CarInfo.fromJson({'serial': 'CG-012'}).serial, 'CG-012');
+    expect(CarInfo.fromJson({'fw': '1.0.0'}).serial, isEmpty);
   });
 }

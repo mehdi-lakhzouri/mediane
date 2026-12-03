@@ -21,6 +21,11 @@ class CarState {
     this.sending = false,
   });
 
+  /// The car gave no serial (firmware before 1.1.0, or not provisioned):
+  /// it cannot prove it is the unit assigned to the driver.
+  bool get unverified =>
+      link == CarLink.connected && info != null && info!.serial.isEmpty;
+
   /// The paired car, remembered on this phone.
   final String? savedId;
   final String? savedName;
@@ -87,7 +92,16 @@ class CarController extends Notifier<CarState> {
   }
 
   /// Connects (and pairs the first time) with the car [remoteId].
-  Future<bool> connect(String remoteId, {String? name}) async {
+  ///
+  /// [expectedSerial] is the unit an administrator assigned to the driver.
+  /// A car that gives another serial is someone else's: the phone drops it
+  /// before any network can be sent, so two cars in one garage cannot be
+  /// mixed up. The PIN still guards the Bluetooth link itself.
+  Future<bool> connect(
+    String remoteId, {
+    String? name,
+    String? expectedSerial,
+  }) async {
     if (state.link == CarLink.connecting) return false;
     await _close();
     state = state.copyWith(link: CarLink.connecting, clearError: true);
@@ -95,6 +109,25 @@ class CarController extends Notifier<CarState> {
       final connection = await _client.connect(remoteId);
       _connection = connection;
       final info = await connection.readInfo();
+      if (expectedSerial != null &&
+          info.serial.isNotEmpty &&
+          info.serial != expectedSerial) {
+        await _close();
+        await _client.forget(remoteId);
+        if (!ref.mounted) return false;
+        final wasSaved = state.savedId == remoteId;
+        if (wasSaved) await _forgetSaved();
+        state = CarState(
+          savedId: wasSaved ? null : state.savedId,
+          savedName: wasSaved ? null : state.savedName,
+          link: CarLink.disconnected,
+          error:
+              'This car is unit ${info.serial}, not your unit '
+              '$expectedSerial. Find the car whose label shows '
+              '$expectedSerial.',
+        );
+        return false;
+      }
       final network = await connection.readNetwork();
       if (!ref.mounted) return false;
 
@@ -143,9 +176,11 @@ class CarController extends Notifier<CarState> {
     }
   }
 
-  Future<void> reconnect() async {
+  Future<void> reconnect({String? expectedSerial}) async {
     final id = state.savedId;
-    if (id != null) await connect(id, name: state.savedName);
+    if (id != null) {
+      await connect(id, name: state.savedName, expectedSerial: expectedSerial);
+    }
   }
 
   void _onNetwork(NetworkStatus network) {
@@ -181,10 +216,14 @@ class CarController extends Notifier<CarState> {
     final id = state.savedId;
     await _close();
     if (id != null) await _client.forget(id);
+    await _forgetSaved();
+    if (ref.mounted) state = const CarState();
+  }
+
+  Future<void> _forgetSaved() async {
     final prefs = ref.read(sharedPreferencesProvider);
     await prefs.remove(_idKey);
     await prefs.remove(_nameKey);
-    if (ref.mounted) state = const CarState();
   }
 
   Future<void> _close() async {

@@ -10,6 +10,8 @@ import 'package:driver_health_app/core/presentation/widgets/inline_message.dart'
 import 'package:driver_health_app/core/presentation/widgets/surface_card.dart';
 import 'package:driver_health_app/core/theme/app_colors.dart';
 import 'package:driver_health_app/core/theme/app_typography.dart';
+import 'package:driver_health_app/features/car/domain/car_models.dart';
+import 'package:driver_health_app/features/car/presentation/widgets/setup_widgets.dart';
 import 'package:driver_health_app/features/driver_profile/presentation/widgets/profile_avatar_view.dart';
 import 'package:driver_health_app/features/home/domain/entities/dashboard.dart';
 import 'package:driver_health_app/features/home/presentation/controllers/dashboard_providers.dart';
@@ -50,6 +52,29 @@ class HomeScreen extends ConsumerWidget {
         if (first) unawaited(context.push(AppRoutes.incident(incidentId)));
       },
     );
+    // Once per launch, ask the driver to connect the unit they were
+    // assigned. An open alert always comes first.
+    ref.listen(dashboardProvider.select((value) => value.value?.monitoring), (
+      previous,
+      monitoring,
+    ) {
+      if (monitoring == null ||
+          monitoring.deviceSetup != CarSetup.networkPending ||
+          monitoring.activeIncident != null ||
+          !ref.read(connectCarPromptedProvider.notifier).claim()) {
+        return;
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!context.mounted) return;
+        final accepted = await showConnectCarPrompt(
+          context,
+          serial: monitoring.deviceSerial,
+        );
+        if (accepted && context.mounted) {
+          unawaited(context.push(AppRoutes.car));
+        }
+      });
+    });
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -124,6 +149,13 @@ class HomeScreen extends ConsumerWidget {
       _Greeting(dashboard: dashboard),
       const SizedBox(height: 20),
       _DriverCard(dashboard: dashboard),
+      if (monitoring.deviceSetup == CarSetup.networkPending) ...[
+        const SizedBox(height: 14),
+        ConnectCarReminder(
+          serial: monitoring.deviceSerial,
+          onConnect: () => unawaited(context.push(AppRoutes.car)),
+        ),
+      ],
       if (monitoring.devicePaired) ...[
         const SizedBox(height: 14),
         MonitoringCard(status: monitoring.runtimeStatus),
@@ -393,6 +425,9 @@ class _DriverCard extends StatelessWidget {
           ? ('Monitoring enabled', AppColors.mint)
           : ('Monitoring limited', _amber);
     }
+    if (monitoring.deviceSetup == CarSetup.networkPending) {
+      return ('Car to connect', _amber);
+    }
     if (monitoring.devicePaired) return ('Cabin unit offline', _amber);
     return ('Safety plan ready', AppColors.mint);
   }
@@ -407,6 +442,13 @@ class _DriverCard extends StatelessWidget {
     if (!dashboard.features.medicalEvents) {
       return (Icons.contact_phone_outlined, contactLabel);
     }
+    // The car comes first: the unit may report before the car is set up.
+    if (monitoring.deviceSetup == CarSetup.networkPending) {
+      return (
+        Icons.bluetooth_searching_rounded,
+        'Unit ${monitoring.deviceSerial ?? ''} assigned · not connected',
+      );
+    }
     if (monitoring.deviceOnline) {
       return (Icons.directions_car_rounded, 'Mediane vehicle connected');
     }
@@ -419,7 +461,7 @@ class _DriverCard extends StatelessWidget {
             : 'Last seen ${SafetyCopy.whenInSentence(seen)}',
       );
     }
-    return (Icons.directions_car_outlined, 'No cabin unit paired');
+    return (Icons.directions_car_outlined, 'No cabin unit assigned yet');
   }
 
   @override

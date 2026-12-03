@@ -19,6 +19,10 @@ class RemoteCar {
   const new({
     required this.paired,
     required this.online,
+    this.setup = CarSetup.unassigned,
+    this.unitSerial,
+    this.unitLabel,
+    this.connectedAt,
     this.status,
     this.reportedAt,
     this.pendingCommand,
@@ -29,9 +33,22 @@ class RemoteCar {
     final online = json['online'] == true;
     final status = json['status'];
     final pending = json['pendingCommand'];
+    final unit = json['unit'];
+    final paired = json['paired'] == true;
     return RemoteCar(
-      paired: json['paired'] == true,
+      paired: paired,
       online: online,
+      // Servers before the setup steps: a reporting car counts as connected.
+      setup: json.containsKey('setup')
+          ? CarSetup.fromApi(json['setup'])
+          : !paired
+          ? CarSetup.unassigned
+          : json['reportedAt'] != null
+          ? CarSetup.connected
+          : CarSetup.networkPending,
+      unitSerial: unit is Map ? unit['serialNumber'] as String? : null,
+      unitLabel: unit is Map ? unit['label'] as String? : null,
+      connectedAt: DateTime.tryParse(json['connectedAt'] as String? ?? ''),
       status: status is Map
           ? CarStatus.fromApi(Map<String, Object?>.from(status), online: online)
           : null,
@@ -51,8 +68,18 @@ class RemoteCar {
     );
   }
 
-  /// A cabin unit is paired with this driver.
+  /// A cabin unit is assigned to this driver.
   final bool paired;
+
+  final CarSetup setup;
+
+  /// The assigned unit, as printed on it: the car must give the same serial
+  /// over Bluetooth before the app sends it a network.
+  final String? unitSerial;
+  final String? unitLabel;
+
+  /// First status since the assignment.
+  final DateTime? connectedAt;
 
   /// The car reported within the last few seconds.
   final bool online;
