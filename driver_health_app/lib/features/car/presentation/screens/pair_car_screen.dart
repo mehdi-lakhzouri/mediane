@@ -1,19 +1,25 @@
 import 'dart:async';
 
 import 'package:driver_health_app/app/router/app_routes.dart';
+import 'package:driver_health_app/core/presentation/motion/motion.dart';
+import 'package:driver_health_app/core/presentation/motion/state_switcher.dart';
 import 'package:driver_health_app/core/presentation/widgets/content_page.dart';
+import 'package:driver_health_app/core/presentation/widgets/gradient_button.dart';
 import 'package:driver_health_app/core/presentation/widgets/inline_message.dart';
 import 'package:driver_health_app/core/presentation/widgets/surface_card.dart';
 import 'package:driver_health_app/core/theme/app_colors.dart';
 import 'package:driver_health_app/features/car/application/car_controller.dart';
 import 'package:driver_health_app/features/car/data/car_ble_client.dart';
+import 'package:driver_health_app/features/car/presentation/widgets/car_stage.dart';
+import 'package:driver_health_app/features/car/presentation/widgets/pairing_widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 /// Finds robot cars nearby over Bluetooth and pairs with one (PIN on the
-/// robot).
+/// robot), then goes on to the car's network: step 1 and 2 of 3.
 class PairCarScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
@@ -63,7 +69,7 @@ class _PairCarScreenState extends ConsumerState<PairCarScreen> {
           setState(
             () => _error = e is CarBleException
                 ? e.message
-                : 'Bluetooth scan failed.',
+                : 'Bluetooth search failed. Check that Bluetooth is on.',
           );
         }
       },
@@ -82,7 +88,7 @@ class _PairCarScreenState extends ConsumerState<PairCarScreen> {
     if (!mounted) return;
     if (ok) {
       // Straight to the network settings: the next thing to do after pairing.
-      context.pushReplacement(AppRoutes.carNetwork);
+      context.pushReplacement('${AppRoutes.carNetwork}?setup=1');
     } else {
       setState(() {
         _pairingId = null;
@@ -97,79 +103,175 @@ class _PairCarScreenState extends ConsumerState<PairCarScreen> {
         ? name
         : r.device.platformName.isNotEmpty
         ? r.device.platformName
-        : 'CabinGuard car';
+        : 'Mediane car';
   }
 
-  static String _signal(int rssi) => rssi > -60
-      ? 'Very close'
+  static String _distance(int rssi) => rssi > -60
+      ? 'Right next to you'
       : rssi > -75
       ? 'Nearby'
-      : 'Far';
+      : 'Far: move closer';
+
+  /// 0 at the radar's edge, 1 next to the phone.
+  static double _closeness(int rssi) => ((rssi + 95) / 50).clamp(0, 1);
+
+  String get _radarText {
+    if (_pairingId != null) return 'Pairing...';
+    if (_results.isNotEmpty) {
+      final n = _results.length;
+      return n == 1 ? '1 car found' : '$n cars found';
+    }
+    return _isScanning ? 'Looking for cars nearby' : 'No car found';
+  }
+
+  String get _radarHint {
+    if (_pairingId != null) return 'Enter the PIN when Android asks.';
+    if (_results.isNotEmpty) return 'Tap your car to pair with it.';
+    return _isScanning
+        ? 'This takes up to 15 seconds.'
+        : 'Check the list below, then search again.';
+  }
 
   @override
   Widget build(BuildContext context) {
+    final empty = _results.isEmpty;
     return ContentPage(
       title: 'Pair my car',
-      subtitle:
-          'Turn the car on and keep the phone close. When Android asks, '
-          'enter the 6-digit PIN written on the robot.',
+      subtitle: 'Keep the phone next to the car while it searches.',
       onBack: () => context.pop(),
-      trailing: _isScanning
-          ? const Padding(
-              padding: EdgeInsets.all(12),
-              child: SizedBox.square(
-                dimension: 22,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.5,
-                  color: AppColors.cyan,
+      children: [
+        SetupSteps(current: _pairingId == null ? 0 : 1),
+        const SizedBox(height: 16),
+        SurfaceCard(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
+          child: Column(
+            children: [
+              BluetoothRadar(
+                scanning: _isScanning,
+                blips: [
+                  for (final r in _results)
+                    RadarBlip(
+                      id: r.device.remoteId.str,
+                      closeness: _closeness(r.rssi),
+                      selected: _pairingId == r.device.remoteId.str,
+                    ),
+                ],
+              ),
+              StateSwitcher(
+                child: Column(
+                  key: ValueKey(_radarText),
+                  children: [
+                    Text(
+                      _radarText,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _radarHint,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: AppColors.slate,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            )
-          : IconButton(
-              tooltip: 'Search again',
-              color: AppColors.ice,
-              onPressed: _pairingId == null
-                  ? () => unawaited(_startScan())
-                  : null,
-              icon: const Icon(Icons.refresh_rounded),
-            ),
-      children: [
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
         if (_error != null) ...[
           InlineMessage(message: _error!),
           const SizedBox(height: 12),
         ],
-        if (_results.isEmpty)
-          SurfaceCard(
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.bluetooth_searching_rounded,
-                  color: AppColors.cyan,
-                  size: 28,
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Text(
-                    _isScanning
-                        ? 'Looking for cars nearby...'
-                        : 'No car found. Check that it is on, '
-                              'then search again.',
-                    style: const TextStyle(color: AppColors.slate, height: 1.4),
-                  ),
-                ),
-              ],
-            ),
+        if (!empty) ...[
+          const Padding(
+            padding: EdgeInsets.only(left: 4, bottom: 10),
+            child: Eyebrow('Cars nearby'),
           ),
-        for (final r in _results) ...[
-          SurfaceCard(
-            onTap: _pairingId == null ? () => unawaited(_pair(r)) : null,
-            highlighted: _pairingId == r.device.remoteId.str,
-            child: Row(
+          for (final (i, r) in _results.indexed) ...[
+            _ResultCard(
+              key: ValueKey(r.device.remoteId.str),
+              name: _name(r),
+              distance: _distance(r.rssi),
+              rssi: r.rssi,
+              index: i,
+              pairing: _pairingId == r.device.remoteId.str,
+              onTap: _pairingId == null ? () => unawaited(_pair(r)) : null,
+            ),
+            const SizedBox(height: 10),
+          ],
+        ] else
+          const _Checklist(),
+        if (!_isScanning && _pairingId == null) ...[
+          const SizedBox(height: 16),
+          if (empty)
+            GradientButton(
+              label: 'Search again',
+              onPressed: () => unawaited(_startScan()),
+            )
+          else
+            Center(
+              child: TextButton.icon(
+                onPressed: () => unawaited(_startScan()),
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Search again'),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+class _ResultCard extends StatelessWidget {
+  const new({
+    required this.name,
+    required this.distance,
+    required this.rssi,
+    required this.index,
+    required this.pairing,
+    required this.onTap,
+    super.key,
+  });
+
+  final String name;
+  final String distance;
+  final int rssi;
+  final int index;
+  final bool pairing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final card = SurfaceCard(
+      onTap: onTap,
+      highlighted: pairing,
+      child: AnimatedSize(
+        duration: Motion.medium,
+        curve: Motion.emphasized,
+        alignment: Alignment.topCenter,
+        child: Column(
+          children: [
+            Row(
               children: [
-                const Icon(
-                  Icons.directions_car_filled_outlined,
-                  color: AppColors.cyan,
-                  size: 28,
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: AppColors.cyan.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Icon(
+                    Icons.directions_car_filled_rounded,
+                    color: AppColors.cyan,
+                  ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -177,23 +279,30 @@ class _PairCarScreenState extends ConsumerState<PairCarScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _name(r),
+                        name,
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 17,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
-                      Text(
-                        _pairingId == r.device.remoteId.str
-                            ? 'Pairing... enter the PIN when asked'
-                            : _signal(r.rssi),
-                        style: const TextStyle(color: AppColors.slate),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          SignalBars(rssi: rssi),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              distance,
+                              style: const TextStyle(color: AppColors.slate),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
-                if (_pairingId == r.device.remoteId.str)
+                if (pairing)
                   const SizedBox.square(
                     dimension: 22,
                     child: CircularProgressIndicator(
@@ -208,10 +317,77 @@ class _PairCarScreenState extends ConsumerState<PairCarScreen> {
                   ),
               ],
             ),
-          ),
-          const SizedBox(height: 10),
-        ],
-      ],
+            if (pairing) ...[
+              const SizedBox(height: 14),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: AppColors.cyan.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: Row(
+                    children: [
+                      Icon(Icons.pin_outlined, color: AppColors.cyan),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Enter the 6-digit PIN when Android asks. '
+                          "It is on the robot's label.",
+                          style: TextStyle(color: AppColors.ice, height: 1.35),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
+    if (Motion.reduced(context)) return card;
+    return card
+        .animate(delay: Motion.stagger * index)
+        .fadeIn(duration: Motion.medium)
+        .slideY(begin: 0.15, end: 0, curve: Motion.emphasized);
   }
+}
+
+/// What to check while nothing is found.
+class _Checklist extends StatelessWidget {
+  const new();
+
+  static const List<(IconData, String)> _items = [
+    (Icons.power_settings_new_rounded, 'The car is switched on'),
+    (Icons.bluetooth_rounded, "This phone's Bluetooth is on"),
+    (Icons.pin_outlined, "The 6-digit PIN is on the robot's label"),
+  ];
+
+  @override
+  Widget build(BuildContext context) => SurfaceCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Eyebrow('Before you start'),
+        const SizedBox(height: 12),
+        for (final (icon, text) in _items)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              children: [
+                Icon(icon, size: 20, color: AppColors.cyan),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    text,
+                    style: const TextStyle(color: AppColors.ice, fontSize: 15),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    ),
+  );
 }

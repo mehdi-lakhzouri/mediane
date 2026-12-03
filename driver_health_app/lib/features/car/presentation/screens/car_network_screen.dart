@@ -8,6 +8,7 @@ import 'package:driver_health_app/core/theme/app_colors.dart';
 import 'package:driver_health_app/features/car/application/car_controller.dart';
 import 'package:driver_health_app/features/car/domain/car_models.dart';
 import 'package:driver_health_app/features/car/presentation/widgets/car_widgets.dart';
+import 'package:driver_health_app/features/car/presentation/widgets/pairing_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,7 +16,10 @@ import 'package:go_router/go_router.dart';
 
 /// How the car reaches the server: WiFi or GSM (one of them).
 class CarNetworkScreen extends ConsumerStatefulWidget {
-  const new({super.key});
+  const new({this.setup = false, super.key});
+
+  /// Opened right after pairing: shown as the last step of the setup.
+  final bool setup;
 
   @override
   ConsumerState<CarNetworkScreen> createState() => _CarNetworkScreenState();
@@ -88,6 +92,10 @@ class _CarNetworkScreenState extends ConsumerState<CarNetworkScreen> {
           'WiFi or a GSM SIM card. The car must be stopped to change it.',
       onBack: () => context.pop(),
       children: [
+        if (widget.setup) ...[
+          const SetupSteps(current: 2),
+          const SizedBox(height: 16),
+        ],
         if (!connected) ...[
           const InlineMessage(
             message:
