@@ -7,6 +7,7 @@ import type { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/bootstrap/configure-app';
 import { PrismaService } from '../src/infrastructure/prisma/prisma.service';
+import { DevicesService } from '../src/modules/devices/application/devices.service';
 import { deriveCarKey } from '../src/modules/devices/domain/device-signature';
 import { DeviceSecretCipher } from '../src/modules/devices/infrastructure/device-secret.cipher';
 import { PasswordHasher } from '../src/modules/security/application/password-hasher';
@@ -50,6 +51,8 @@ describe('Vehicle (e2e)', () => {
   let unit: TestUnit;
   /** The unit's identity signed with the derived car key. */
   let car: TestUnit;
+  /** Another driver, for the reassignment. */
+  let other: { id: string; token: string };
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
@@ -112,23 +115,136 @@ describe('Vehicle (e2e)', () => {
     });
     unit = { serialNumber, secret: secret.toString('base64url') };
     car = { serialNumber, secret: deriveCarKey(secret).toString('base64url') };
+
+    const second = await prisma.user.create({
+      data: {
+        email: `vehicle-driver-2-${stamp}@cabinguard.test`,
+        passwordHash: await app.get(PasswordHasher).hash(PASSWORD),
+        role: 'DRIVER',
+        status: 'ACTIVE',
+        firstName: 'Amira',
+        lastName: 'Second',
+        emailVerifiedAt: new Date(),
+        profileCompletedAt: new Date(),
+      },
+    });
+    const secondLogin = await request(server)
+      .post(`${API}/auth/mobile/login`)
+      .send({ email: second.email, password: PASSWORD })
+      .expect(200);
+    other = {
+      id: second.id,
+      token: dataOf<{ accessToken: string }>(secondLogin).accessToken,
+    };
   });
 
   afterAll(async () => {
     await prisma.vehicleDevice.deleteMany({ where: { id: deviceId } });
     await prisma.auditLog.deleteMany({
       where: {
-        OR: [{ targetId: deviceId }, { targetId: driver.id }],
+        OR: [
+          { targetId: deviceId },
+          { targetId: driver.id },
+          { targetId: other.id },
+        ],
       },
     });
-    await prisma.user.deleteMany({ where: { id: driver.id } });
+    await prisma.user.deleteMany({
+      where: { id: { in: [driver.id, other.id] } },
+    });
     await app.close();
   });
 
-  const mobile = (path: string) =>
+  const mobile = (path: string, token = driver.token) =>
     request(server)
       .get(`${API}${path}`)
-      .set('Authorization', `Bearer ${driver.token}`);
+      .set('Authorization', `Bearer ${token}`);
+
+  interface CarSetupView {
+    paired: boolean;
+    setup: string;
+    unit: { serialNumber: string; label: string } | null;
+    connectedAt: string | null;
+  }
+  const setupOf = async (token = driver.token) =>
+    dataOf<CarSetupView>(await mobile('/mobile/car', token).expect(200));
+  const typesOf = async (userId: string) =>
+    (
+      await prisma.userNotification.findMany({
+        where: { userId },
+        select: { type: true },
+        orderBy: { createdAt: 'asc' },
+      })
+    ).map((n) => n.type);
+
+  it("completes the driver's setup on the car's first signed status", async () => {
+    expect(await setupOf()).toEqual(
+      expect.objectContaining({
+        paired: true,
+        setup: 'NETWORK_PENDING',
+        unit: { serialNumber: unit.serialNumber, label: 'Car e2e' },
+        connectedAt: null,
+      }),
+    );
+    const home = await mobile('/mobile/dashboard').expect(200);
+    expect(
+      dataOf<{ monitoring: { device: unknown } }>(home).monitoring.device,
+    ).toMatchObject({
+      paired: true,
+      setup: 'NETWORK_PENDING',
+      serialNumber: unit.serialNumber,
+    });
+
+    for (let i = 0; i < 2; i++) {
+      await deviceRequest(
+        server,
+        car,
+        `${API}/device/car/status`,
+        report('IDLE'),
+      ).expect(200);
+    }
+
+    const after = await setupOf();
+    expect(after.setup).toBe('CONNECTED');
+    expect(after.connectedAt).not.toBeNull();
+    // Once, not on every report.
+    const audit = await prisma.auditLog.findMany({
+      where: { targetId: deviceId, action: 'DEVICE_CONNECTED' },
+      select: { actorType: true, metadata: true },
+    });
+    expect(audit).toEqual([
+      { actorType: 'DEVICE', metadata: { userId: driver.id } },
+    ]);
+    expect(await typesOf(driver.id)).toEqual(['CAR_CONNECTED']);
+  });
+
+  it('starts the setup over when the unit moves to another driver', async () => {
+    const devices = app.get(DevicesService);
+    const moved = await devices.pair(deviceId, other.id, { adminId: null });
+    expect(moved).toMatchObject({
+      pairedUserId: other.id,
+      setup: 'NETWORK_PENDING',
+      connectedAt: null,
+    });
+    expect(await typesOf(driver.id)).toEqual([
+      'CAR_CONNECTED',
+      'CABIN_UNIT_UNASSIGNED',
+    ]);
+    expect(await typesOf(other.id)).toEqual(['CABIN_UNIT_ASSIGNED']);
+    expect(await setupOf()).toMatchObject({
+      paired: false,
+      setup: 'UNASSIGNED',
+      unit: null,
+    });
+    expect(await setupOf(other.token)).toMatchObject({
+      setup: 'NETWORK_PENDING',
+      unit: { serialNumber: unit.serialNumber },
+    });
+
+    // Back to the first driver for the next tests: a new setup for them too.
+    await devices.pair(deviceId, driver.id, { adminId: null });
+    expect((await setupOf()).setup).toBe('NETWORK_PENDING');
+  });
 
   it('accepts each key only on its own routes', async () => {
     // The unit's secret cannot impersonate the car...

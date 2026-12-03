@@ -2,7 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../../generated/prisma/client';
 import { isUniqueConstraintViolation } from '../../../infrastructure/prisma/prisma-errors';
 import { PrismaTransactionHost } from '../../../infrastructure/prisma/prisma-transaction.host';
-import type { DeviceCredentials, DeviceRecord } from '../domain/device';
+import {
+  type DeviceCredentials,
+  type DeviceRecord,
+  setupStage,
+} from '../domain/device';
 import {
   DeviceNotFoundError,
   DeviceSerialTakenError,
@@ -26,6 +30,7 @@ const RECORD_SELECT = {
   associationId: true,
   runtimeHealth: true,
   lastSeenAt: true,
+  connectedAt: true,
   secretRotatedAt: true,
   revokedAt: true,
   createdAt: true,
@@ -43,6 +48,7 @@ function toRecord(row: DeviceRow): DeviceRecord {
     runtimeHealth:
       device.runtimeHealth as unknown as DeviceRecord['runtimeHealth'],
     pairedDriver: pairedUser,
+    setup: setupStage(device),
   };
 }
 

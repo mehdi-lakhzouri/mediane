@@ -77,6 +77,9 @@ export interface DashboardMonitoring {
     /** Heard from within the online window. */
     online: boolean;
     lastSeenAt: Date | null;
+    setup: import('../../devices/domain/device').DeviceSetup;
+    /** The assigned unit, as printed on it. */
+    serialNumber: string | null;
   };
   activeIncident: {
     id: string;

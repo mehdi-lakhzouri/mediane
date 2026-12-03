@@ -2,7 +2,10 @@
  * Bluetooth setup for the mobile app (gateway only).
  *
  * The app connects over BLE, pairs with the PIN printed on the robot, then:
- *   - reads INFO        {"name","fw","mac","gsm_module"}
+ *   - reads INFO        {"name","fw","mac","gsm_module","serial"}
+ *                       serial: the Mediane unit serial given by provision_car
+ *                       ("" until provisioned). The app compares it with the
+ *                       unit assigned to the driver before sending a network.
  *   - writes NET_CONFIG {"mode":"wifi","ssid":"...","password":"..."}
  *                       {"mode":"gsm","apn":"...","user":"...","password":"...","pin":"..."}
  *                       {"mode":"none"}  (forget the network)
@@ -30,7 +33,7 @@ const char *CONFIG_UUID     = "c6a10003-3f2b-4e8a-9d51-7b2e0c4a9f10";
 const char *NET_STATUS_UUID = "c6a10004-3f2b-4e8a-9d51-7b2e0c4a9f10";
 const char *CAR_STATUS_UUID = "c6a10005-3f2b-4e8a-9d51-7b2e0c4a9f10";
 
-const char *FIRMWARE = "1.0.0";
+const char *FIRMWARE = "1.1.0";
 const bool HAS_GSM_MODULE = false;
 const unsigned long WIFI_TIMEOUT_MS = 20000;
 
@@ -46,6 +49,7 @@ char pendingBuf[512];
 volatile size_t pendingLen = 0;
 
 Preferences prefs;
+String infoName, infoMac;
 String mode, wifiSsid, wifiPass, gsmApn, gsmUser, gsmPass, gsmPin;
 String state = "not_configured", detail = "";
 unsigned long connectStart = 0;
@@ -96,6 +100,21 @@ void setStatus(const String &s, const String &d) {
 void publishCar(const String &json) {
   chCar->setValue(json.c_str());
   if (clientConnected) chCar->notify();
+}
+
+// ---------- INFO ----------
+// Rebuilt at boot and after every provisioning line (USB), so the app always
+// reads the serial the car signs with.
+void refreshInfo() {
+  Preferences cloudPrefs;
+  String serial = "";
+  if (cloudPrefs.begin("cloud", true)) {
+    serial = cloudPrefs.getString("serial", "");
+    cloudPrefs.end();
+  }
+  String info = String("{\"name\":\"") + infoName + "\",\"fw\":\"" + FIRMWARE + "\",\"mac\":\"" + infoMac +
+                "\",\"gsm_module\":" + (HAS_GSM_MODULE ? "true" : "false") + ",\"serial\":\"" + esc(serial) + "\"}";
+  chInfo->setValue(info.c_str());
 }
 
 // ---------- WiFi ----------
@@ -236,9 +255,9 @@ void setup(uint8_t channel, uint32_t pairingPin) {
                   BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_NOTIFY, PERM_READ);
   chConfig->setCallbacks(new ConfigCallbacks());
 
-  String info = String("{\"name\":\"") + name + "\",\"fw\":\"" + FIRMWARE + "\",\"mac\":\"" + macStr +
-                "\",\"gsm_module\":" + (HAS_GSM_MODULE ? "true" : "false") + "}";
-  chInfo->setValue(info.c_str());
+  infoName = name;
+  infoMac = macStr;
+  refreshInfo();
   chCar->setValue("{\"online\":false}");
 
   svc->start();

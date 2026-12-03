@@ -12,6 +12,11 @@ export interface CarSnapshot {
   pairedAt: Date | null;
   status: StoredCarStatus | null;
   reportedAt: Date | null;
+  /** The unit assigned to the driver, as printed on it. */
+  serialNumber: string;
+  label: string;
+  /** First status since the current assignment (setup complete). */
+  connectedAt: Date | null;
 }
 
 export interface FamilyAudience {
@@ -29,10 +34,12 @@ export abstract class CarRepository {
 
   abstract snapshotForDriver(userId: string): Promise<CarSnapshot | null>;
 
+  /** `connected`: also records the first status since the assignment. */
   abstract saveStatus(
     deviceId: string,
     status: StoredCarStatus,
     at: Date,
+    connected?: boolean,
   ): Promise<void>;
 
   abstract addEvents(

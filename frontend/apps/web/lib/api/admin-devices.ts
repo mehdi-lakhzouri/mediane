@@ -2,6 +2,13 @@ import { api } from "./client";
 
 export type DeviceStatus = "ACTIVE" | "REVOKED";
 
+/**
+ * The three setup steps: an administrator assigns the unit, the driver
+ * connects the car from the app, the API confirms it on the car's first
+ * signed status.
+ */
+export type DeviceSetup = "UNASSIGNED" | "NETWORK_PENDING" | "CONNECTED";
+
 export interface AdminDevice {
   associationId: string;
   runtimeHealth: {
@@ -25,6 +32,9 @@ export interface AdminDevice {
   pairedAt: string | null;
   firmwareVersion: string | null;
   lastSeenAt: string | null;
+  /** First signed car status since the current assignment. */
+  connectedAt: string | null;
+  setup: DeviceSetup;
   secretRotatedAt: string | null;
   revokedAt: string | null;
   createdAt: string;
@@ -81,4 +91,41 @@ export async function listAllAdminDevices(): Promise<AdminDevice[]> {
     throw new Error("Incomplete device inventory; retrying on the next poll.");
   }
   return unique;
+}
+
+/** The signing secret is returned once, here, and never again. */
+export interface DeviceWithSecret {
+  device: AdminDevice;
+  secret: string;
+}
+
+export function registerDevice(input: {
+  serialNumber: string;
+  label: string;
+}): Promise<DeviceWithSecret> {
+  return api.post<DeviceWithSecret>("/admin/devices", input);
+}
+
+/** Assigns the unit to a driver, or moves it to another one. */
+export function assignDevice(
+  deviceId: string,
+  userId: string,
+): Promise<AdminDevice> {
+  return api.post<AdminDevice>(`/admin/devices/${deviceId}/pair`, { userId });
+}
+
+export function unassignDevice(deviceId: string): Promise<AdminDevice> {
+  return api.post<AdminDevice>(`/admin/devices/${deviceId}/unpair`);
+}
+
+/** Permanent: the unit can no longer reach the API. */
+export function revokeDevice(deviceId: string): Promise<AdminDevice> {
+  return api.post<AdminDevice>(`/admin/devices/${deviceId}/revoke`);
+}
+
+/** The previous secret stops working at once. */
+export function rotateDeviceSecret(
+  deviceId: string,
+): Promise<DeviceWithSecret> {
+  return api.post<DeviceWithSecret>(`/admin/devices/${deviceId}/rotate-secret`);
 }

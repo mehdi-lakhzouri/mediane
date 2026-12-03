@@ -450,6 +450,9 @@ model VehicleDevice {
   /// Last live state reported by the car's gateway (see vehicle module).
   carStatus         Json?
   carStatusAt       DateTime?
+  /// First signed car status since the current assignment: the driver
+  /// connected the car. Cleared whenever the assignment changes.
+  connectedAt       DateTime?
   createdById       String?      @db.Uuid
   createdAt         DateTime     @default(now())
   updatedAt         DateTime     @updatedAt

@@ -9,6 +9,7 @@ import {
   DashboardFamilyState,
   SafetyRecommendation,
 } from '../../domain/mobile-dashboard';
+import { DeviceSetup } from '../../../devices/domain/device';
 
 class DashboardAvatarResponse {
   @ApiProperty({ description: 'Signed URL; expires soon' }) url!: string;
@@ -69,6 +70,13 @@ class DashboardDeviceResponse {
   @ApiProperty({ description: 'The unit reported in the last 2 minutes' })
   online!: boolean;
   @ApiProperty({ type: Date, nullable: true }) lastSeenAt!: Date | null;
+  @ApiProperty({
+    enum: Object.values(DeviceSetup),
+    description: 'NETWORK_PENDING: remind the driver to connect the car',
+  })
+  setup!: DeviceSetup;
+  @ApiProperty({ type: String, nullable: true, example: 'CG-012' })
+  serialNumber!: string | null;
 }
 
 class DashboardActiveIncidentResponse {

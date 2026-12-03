@@ -26,6 +26,10 @@ class MemoryCars extends CarRepository {
     pairedAt: null,
     status: null,
     reportedAt: null,
+    serialNumber: 'CG-012',
+    label: 'Amira car',
+    // Set up already: the first-status case has its own test.
+    connectedAt: new Date(Date.UTC(2026, 11, 1)),
   };
   events: CarEventRecord[] = [];
   commands: StoredCommand[] = [];
@@ -42,8 +46,18 @@ class MemoryCars extends CarRepository {
       userId === this.car.pairedUserId ? { ...this.car } : null,
     );
   }
-  saveStatus(_id: string, status: StoredCarStatus, at: Date) {
-    this.car = { ...this.car, status, reportedAt: at };
+  saveStatus(
+    _id: string,
+    status: StoredCarStatus,
+    at: Date,
+    connected = false,
+  ) {
+    this.car = {
+      ...this.car,
+      status,
+      reportedAt: at,
+      connectedAt: connected ? at : this.car.connectedAt,
+    };
     return Promise.resolve();
   }
   addEvents(_id: string, events: { state: string; text: string }[], at: Date) {
@@ -301,8 +315,50 @@ describe('CarService', () => {
     expect((await service.driverView('driver-1', at(20))).online).toBe(false);
   });
 
+  it('completes the setup on the first status since the assignment', async () => {
+    cars.car = { ...cars.car, pairedAt: at(0), connectedAt: null };
+    expect(await service.driverView('driver-1', at(0))).toMatchObject({
+      setup: 'NETWORK_PENDING',
+      unit: { serialNumber: 'CG-012', label: 'Amira car' },
+      connectedAt: null,
+    });
+
+    await service.report('dev-1', status('IDLE'), undefined, undefined, at(1));
+    await service.report('dev-1', status('IDLE'), undefined, undefined, at(2));
+
+    expect(await service.driverView('driver-1', at(3))).toMatchObject({
+      setup: 'CONNECTED',
+      connectedAt: at(1),
+    });
+    // Once: later reports are not a new setup.
+    expect(notify.mock.calls).toEqual([
+      ['driver-1', { type: 'CAR_CONNECTED' }],
+    ]);
+    expect(
+      audit.record.mock.calls.filter(
+        ([entry]: [{ action: string }]) => entry.action === 'DEVICE_CONNECTED',
+      ),
+    ).toEqual([
+      [
+        expect.objectContaining({
+          target: { type: 'DEVICE', id: 'dev-1' },
+          metadata: { userId: 'driver-1' },
+        }),
+      ],
+    ]);
+  });
+
+  it('does not count the status of a unit nobody is assigned', async () => {
+    cars.car = { ...cars.car, pairedUserId: null, connectedAt: null };
+    await service.report('dev-1', status('IDLE'), undefined, undefined, at(1));
+    expect(cars.car.connectedAt).toBeNull();
+    expect(notify).not.toHaveBeenCalled();
+  });
+
   it('answers a driver without a car', async () => {
     expect(await service.driverView('someone-else', at(0))).toMatchObject({
+      setup: 'UNASSIGNED',
+      unit: null,
       paired: false,
       online: false,
       status: null,

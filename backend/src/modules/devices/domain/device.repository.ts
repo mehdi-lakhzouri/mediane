@@ -28,6 +28,7 @@ export type DeviceChanges = Partial<
     | 'associationId'
     | 'runtimeHealth'
     | 'lastSeenAt'
+    | 'connectedAt'
     | 'secretRotatedAt'
     | 'revokedAt'
   >

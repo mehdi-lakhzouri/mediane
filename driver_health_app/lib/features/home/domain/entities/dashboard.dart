@@ -1,3 +1,4 @@
+import 'package:driver_health_app/features/car/domain/car_models.dart';
 import 'package:driver_health_app/features/driver_profile/domain/entities/driver_profile.dart';
 import 'package:driver_health_app/features/safety/domain/entities/incident.dart';
 import 'package:driver_health_app/features/safety/domain/entities/medical_event.dart';
@@ -64,6 +65,8 @@ class DashboardMonitoring {
   const new({
     this.devicePaired = false,
     this.deviceOnline = false,
+    this.deviceSetup = CarSetup.unassigned,
+    this.deviceSerial,
     this.deviceLastSeenAt,
     this.activeIncident,
     this.latestEvent,
@@ -72,6 +75,10 @@ class DashboardMonitoring {
 
   final bool devicePaired;
   final bool deviceOnline;
+
+  /// Where the assigned unit is in its setup: drives the home reminder.
+  final CarSetup deviceSetup;
+  final String? deviceSerial;
   final DateTime? deviceLastSeenAt;
   final ActiveIncidentSummary? activeIncident;
   final LatestEventSummary? latestEvent;

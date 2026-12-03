@@ -21,6 +21,9 @@ const SNAPSHOT_SELECT = {
   pairedAt: true,
   carStatus: true,
   carStatusAt: true,
+  serialNumber: true,
+  label: true,
+  connectedAt: true,
 } as const satisfies Prisma.VehicleDeviceSelect;
 
 const COMMAND_SELECT = {
@@ -40,6 +43,9 @@ function toSnapshot(
     pairedAt: row.pairedAt,
     status: (row.carStatus as StoredCarStatus | null) ?? null,
     reportedAt: row.carStatusAt,
+    serialNumber: row.serialNumber,
+    label: row.label,
+    connectedAt: row.connectedAt,
   };
 }
 
@@ -74,12 +80,14 @@ export class PrismaCarRepository extends CarRepository {
     deviceId: string,
     status: StoredCarStatus,
     at: Date,
+    connected = false,
   ): Promise<void> {
     await this.db.client.vehicleDevice.update({
       where: { id: deviceId },
       data: {
         carStatus: { ...status },
         carStatusAt: at,
+        ...(connected ? { connectedAt: at } : {}),
       },
     });
   }
