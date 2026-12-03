@@ -107,14 +107,18 @@ export function IncidentsScreen() {
   const key = JSON.stringify(params);
 
   useEffect(() => {
+    const next = searchInput.trim();
+    // Only a new search goes back to the first page: on load, the debounce
+    // must not undo a page the reader already moved to.
+    if (next === search) return;
     const timer = setTimeout(() => {
-      setSearch(searchInput.trim());
+      setSearch(next);
       setPagination((previous) =>
         previous.pageIndex === 0 ? previous : { ...previous, pageIndex: 0 },
       );
     }, 350);
     return () => clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, search]);
   useEffect(() => {
     let cancelled = false,
       inFlight = false;
