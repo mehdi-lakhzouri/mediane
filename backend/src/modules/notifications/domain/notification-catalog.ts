@@ -16,6 +16,9 @@ export type NotificationMessage =
   | { type: 'OWN_ALERT_ESCALATED'; incidentId: string }
   | { type: 'OWN_ALERT_AUTO_CLOSED'; incidentId: string }
   | { type: 'CABIN_UNIT_OFFLINE' }
+  | { type: 'CAR_PULLING_OVER' }
+  | { type: 'FAMILY_CAR_PULLING_OVER'; memberName: string }
+  | { type: 'CAR_PARKED_SAFELY' }
   // Family
   | { type: 'FAMILY_JOIN_REQUESTED'; requesterName: string }
   | { type: 'FAMILY_JOIN_APPROVED'; familyName: string }
@@ -86,6 +89,32 @@ export function composeNotification(
         title: 'Cabin unit offline',
         body: 'Your cabin unit stopped reporting. Check that it has power and a connection.',
         link: '/home',
+      };
+    case 'CAR_PULLING_OVER':
+      return {
+        ...base,
+        category: safety,
+        critical: true,
+        title: 'Your car is pulling over',
+        body: 'Mediane is stopping your car safely at the roadside.',
+        link: '/car',
+      };
+    case 'FAMILY_CAR_PULLING_OVER':
+      return {
+        ...base,
+        category: safety,
+        critical: true,
+        title: `${message.memberName}'s car is pulling over`,
+        body: `Mediane is stopping ${message.memberName}'s car safely. Try to reach them now.`,
+        link: '/family',
+      };
+    case 'CAR_PARKED_SAFELY':
+      return {
+        ...base,
+        category: safety,
+        title: 'Car parked',
+        body: 'Your car is stopped and braked at the roadside.',
+        link: '/car',
       };
     case 'FAMILY_JOIN_REQUESTED':
       return {

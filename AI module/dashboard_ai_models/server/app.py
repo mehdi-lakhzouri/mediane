@@ -19,6 +19,7 @@ from pipeline.scenarios import ROOT, build_scenarios
 from .car_loop import CarLoop, clean
 from . import observability
 from .model_workers import start_workers
+from .robot_link import RobotLink
 
 STATIC = os.path.join(ROOT, "static")
 clients = set()                       # one message queue per open browser tab
@@ -52,17 +53,22 @@ async def lifespan(app):
         print(f"   {i['model']:8s} {', '.join(i['files'])}")
     gateway = app.state.gateway = DashboardGateway(config, broadcast, manifest=manifest)
     await gateway.start()
+    cloud = config if config.get('serial') and config.get('secret') else None
+    robot = app.state.robot = RobotLink(broadcast, cloud=cloud)
+    robot.start()
+    print(f"Robot link: {robot.selected} (can be changed on the page)")
 
     async def publish(message):
         await gateway.observe(message)
         await broadcast(message)
 
-    app.state.loop = CarLoop(scenarios, workers, publish, infos)
+    app.state.loop = CarLoop(scenarios, workers, publish, infos, robot=robot)
     app.state.controls = asyncio.Lock()
     print("Ready.")
     try:
         yield
     finally:
+        await robot.stop()
         await app.state.loop.stop()
         await gateway.close()
         for w in workers.values():
@@ -105,6 +111,7 @@ async def websocket(ws: WebSocket):
     q = asyncio.Queue(maxsize=600)
     await ws.send_text(encode(loop.hello()))
     await ws.send_text(encode(app.state.gateway.snapshot()))
+    await ws.send_text(encode(app.state.robot.snapshot()))
     for m in loop.snapshot():
         q.put_nowait(encode(m))
     clients.add(q)
@@ -123,6 +130,10 @@ async def websocket(ws: WebSocket):
                         loop.play(loop.order)
                 elif cmd.get("cmd") == "stop":
                     await loop.stop()
+                elif cmd.get("cmd") in ("robot_start", "robot_cancel", "robot_reset"):
+                    await app.state.robot.command(cmd["cmd"][len("robot_"):])
+                elif cmd.get("cmd") == "robot_port":
+                    await app.state.robot.select(cmd.get("port"))
     except (WebSocketDisconnect, RuntimeError):
         pass
     finally:

@@ -447,16 +447,70 @@ model VehicleDevice {
   /// Set when the driver was told the unit went quiet; cleared by a heartbeat.
   offlineNotifiedAt DateTime?
   revokedAt         DateTime?
+  /// Last live state reported by the car's gateway (see vehicle module).
+  carStatus         Json?
+  carStatusAt       DateTime?
   createdById       String?      @db.Uuid
   createdAt         DateTime     @default(now())
   updatedAt         DateTime     @updatedAt
 
-  pairedUser User?                @relation("DevicePairedUser", fields: [pairedUserId], references: [id], onDelete: SetNull)
-  nonces     DeviceRequestNonce[]
-  events     MedicalEvent[]
+  pairedUser  User?                @relation("DevicePairedUser", fields: [pairedUserId], references: [id], onDelete: SetNull)
+  nonces      DeviceRequestNonce[]
+  events      MedicalEvent[]
+  carCommands CarCommand[]
+  carEvents   CarEvent[]
 
   @@index([status])
   @@map("vehicle_devices")
+}
+
+// ---------------------------------------------------------------- vehicle
+
+enum CarCommandKind {
+  EMERGENCY
+  RESET
+}
+
+enum CarCommandStatus {
+  PENDING
+  DELIVERED
+  EXPIRED
+}
+
+/// A command for the car, queued by the cabin unit's dashboard and picked up
+/// by the car's gateway on its next status report. Short-lived on purpose:
+/// a command the car did not collect in time is never delivered later.
+model CarCommand {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  deviceId    String           @db.Uuid
+  kind        CarCommandKind
+  status      CarCommandStatus @default(PENDING)
+  /// Why it was sent (e.g. the detector that raised the alarm), for the timeline.
+  cause       String?          @db.VarChar(40)
+  createdAt   DateTime         @default(now())
+  expiresAt   DateTime
+  deliveredAt DateTime?
+
+  device VehicleDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId, status])
+  @@map("car_commands")
+}
+
+/// What happened in the car: state changes, notices from the drive ECU and
+/// commands sent to it. Shown to the driver as a timeline.
+model CarEvent {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  deviceId   String   @db.Uuid
+  /// Car state after the event (IDLE, NORMAL, WARN, ... PARKED, OFFLINE).
+  state      String   @db.VarChar(20)
+  text       String   @db.VarChar(120)
+  occurredAt DateTime @default(now())
+
+  device VehicleDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId, occurredAt])
+  @@map("car_events")
 }
 
 /// Replay protection: a signed request nonce is accepted once per device
