@@ -7,6 +7,8 @@ import {
   Post,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { ClientContext } from '../../../common/application/client-context';
+import { ClientInfo } from '../../../common/http/decorators/client-context.decorator';
 import {
   ApiEnvelopeResponse,
   ApiErrorResponses,
@@ -22,17 +24,15 @@ import {
 } from '../../security/presentation/rate-limit.policies';
 import { CarService } from '../application/car.service';
 import {
-  CarReportReceiptResponse,
-  CarStatusReportDto,
   CarViewResponse,
   QueueCarCommandDto,
   QueuedCarCommandResponse,
 } from './dto/car.dto';
 
 /**
- * Called by the cabin unit, signed with its secret: the car's gateway ECU
- * reports and collects commands, the dashboard queues commands and reads
- * the car's state.
+ * Called by the cabin unit's dashboard, signed with the unit's secret: it
+ * queues commands for the car and reads the car's state. The car itself
+ * reports on CarGatewayController with its own derived key.
  */
 @ApiTags('device / car')
 @ApiErrorResponses(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED)
@@ -42,20 +42,6 @@ import {
 export class DeviceCarController {
   constructor(private readonly cars: CarService) {}
 
-  @Post('status')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({
-    summary: 'Report the car state; the answer carries the next command',
-  })
-  @ApiEnvelopeResponse(CarReportReceiptResponse)
-  report(
-    @CurrentDevice() device: AuthenticatedDevice,
-    @Body() dto: CarStatusReportDto,
-  ): Promise<CarReportReceiptResponse> {
-    const { ack, ...report } = dto;
-    return this.cars.report(device.id, report, ack);
-  }
-
   @Post('commands')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Queue a command for the car (expires in 30 s)' })
@@ -63,11 +49,13 @@ export class DeviceCarController {
   async queue(
     @CurrentDevice() device: AuthenticatedDevice,
     @Body() dto: QueueCarCommandDto,
+    @ClientInfo() client: ClientContext,
   ): Promise<QueuedCarCommandResponse> {
     const command = await this.cars.queueCommand(
       device.id,
       dto.kind,
       dto.cause ?? null,
+      client,
     );
     return {
       id: command.id,

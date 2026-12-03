@@ -18,6 +18,7 @@ const REACHABLE = { deletedAt: null, suspendedAt: null } as const;
 const SNAPSHOT_SELECT = {
   id: true,
   pairedUserId: true,
+  pairedAt: true,
   carStatus: true,
   carStatusAt: true,
 } as const satisfies Prisma.VehicleDeviceSelect;
@@ -36,6 +37,7 @@ function toSnapshot(
   return {
     deviceId: row.id,
     pairedUserId: row.pairedUserId,
+    pairedAt: row.pairedAt,
     status: (row.carStatus as StoredCarStatus | null) ?? null,
     reportedAt: row.carStatusAt,
   };
@@ -99,9 +101,13 @@ export class PrismaCarRepository extends CarRepository {
     });
   }
 
-  timeline(deviceId: string, limit: number): Promise<CarEventRecord[]> {
+  timeline(
+    deviceId: string,
+    since: Date | null,
+    limit: number,
+  ): Promise<CarEventRecord[]> {
     return this.db.client.carEvent.findMany({
-      where: { deviceId },
+      where: { deviceId, ...(since ? { occurredAt: { gte: since } } : {}) },
       orderBy: { occurredAt: 'desc' },
       take: limit,
       select: { state: true, text: true, occurredAt: true },
@@ -152,6 +158,20 @@ export class PrismaCarRepository extends CarRepository {
       data: { status: 'DELIVERED', deliveredAt: at },
     });
     return count > 0;
+  }
+
+  async deleteEventsBefore(before: Date): Promise<number> {
+    const { count } = await this.db.client.carEvent.deleteMany({
+      where: { occurredAt: { lt: before } },
+    });
+    return count;
+  }
+
+  async deleteSettledCommandsBefore(before: Date): Promise<number> {
+    const { count } = await this.db.client.carCommand.deleteMany({
+      where: { status: { not: 'PENDING' }, createdAt: { lt: before } },
+    });
+    return count;
   }
 
   async familyAudience(userId: string): Promise<FamilyAudience> {

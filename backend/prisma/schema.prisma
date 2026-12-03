@@ -494,6 +494,7 @@ model CarCommand {
   device VehicleDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
 
   @@index([deviceId, status])
+  @@index([createdAt])
   @@map("car_commands")
 }
 
@@ -510,6 +511,7 @@ model CarEvent {
   device VehicleDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
 
   @@index([deviceId, occurredAt])
+  @@index([occurredAt])
   @@map("car_events")
 }
 

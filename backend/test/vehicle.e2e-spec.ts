@@ -1,0 +1,232 @@
+import { randomBytes } from 'node:crypto';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Test } from '@nestjs/testing';
+import { getStorageToken } from '@nestjs/throttler';
+import request from 'supertest';
+import type { App } from 'supertest/types';
+import { AppModule } from '../src/app.module';
+import { configureApp } from '../src/bootstrap/configure-app';
+import { PrismaService } from '../src/infrastructure/prisma/prisma.service';
+import { deriveCarKey } from '../src/modules/devices/domain/device-signature';
+import { DeviceSecretCipher } from '../src/modules/devices/infrastructure/device-secret.cipher';
+import { PasswordHasher } from '../src/modules/security/application/password-hasher';
+import { deviceRequest, type TestUnit } from './utils/device-signing';
+
+/**
+ * The robot car through the backend, against PostgreSQL: which key each
+ * route accepts (unit secret vs derived car key), the command round trip
+ * from the dashboard to the car, its audit trail, the driver's view and the
+ * database invariants of the hardening migration.
+ */
+const API = '/api/v1';
+const PASSWORD = 'Vehicle-Driver-Passphrase-1';
+
+interface Envelope<T> {
+  data: T | null;
+  error: { code: string } | null;
+}
+const dataOf = <T>(res: { body: unknown }) => (res.body as Envelope<T>).data!;
+
+const report = (state: string, ack?: string) => ({
+  state,
+  speed: 0,
+  steer: 90,
+  front: 2000,
+  right: 400,
+  rear: 2000,
+  link: true,
+  faults: 0,
+  firmware: '1.1.0',
+  ...(ack ? { ack } : {}),
+});
+
+describe('Vehicle (e2e)', () => {
+  let app: NestExpressApplication;
+  let server: App;
+  let prisma: PrismaService;
+  const stamp = Date.now();
+  let driver: { id: string; token: string };
+  let deviceId: string;
+  let unit: TestUnit;
+  /** The unit's identity signed with the derived car key. */
+  let car: TestUnit;
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(getStorageToken())
+      .useValue({
+        increment: () =>
+          Promise.resolve({
+            totalHits: 1,
+            timeToExpire: 60,
+            isBlocked: false,
+            timeToBlockExpire: 0,
+          }),
+      })
+      .compile();
+    app = moduleRef.createNestApplication<NestExpressApplication>({
+      bodyParser: false,
+    });
+    configureApp(app);
+    await app.init();
+    server = app.getHttpServer();
+    prisma = app.get(PrismaService);
+
+    const user = await prisma.user.create({
+      data: {
+        email: `vehicle-driver-${stamp}@cabinguard.test`,
+        passwordHash: await app.get(PasswordHasher).hash(PASSWORD),
+        role: 'DRIVER',
+        status: 'ACTIVE',
+        firstName: 'Rania',
+        lastName: 'Driver',
+        emailVerifiedAt: new Date(),
+        profileCompletedAt: new Date(),
+      },
+    });
+    const login = await request(server)
+      .post(`${API}/auth/mobile/login`)
+      .send({ email: user.email, password: PASSWORD })
+      .expect(200);
+    driver = {
+      id: user.id,
+      token: dataOf<{ accessToken: string }>(login).accessToken,
+    };
+
+    // Registered and paired directly: the admin flow is covered by safety e2e.
+    const secret = randomBytes(32);
+    const serialNumber = `CG-CAR-${stamp}`;
+    deviceId = (
+      await prisma.vehicleDevice.create({
+        data: { serialNumber, label: 'Car e2e', secretEnc: '' },
+        select: { id: true },
+      })
+    ).id;
+    await prisma.vehicleDevice.update({
+      where: { id: deviceId },
+      data: {
+        secretEnc: app.get(DeviceSecretCipher).encrypt(secret, deviceId),
+        pairedUserId: driver.id,
+        pairedAt: new Date(Date.now() - 60_000),
+      },
+    });
+    unit = { serialNumber, secret: secret.toString('base64url') };
+    car = { serialNumber, secret: deriveCarKey(secret).toString('base64url') };
+  });
+
+  afterAll(async () => {
+    await prisma.vehicleDevice.deleteMany({ where: { id: deviceId } });
+    await prisma.auditLog.deleteMany({
+      where: {
+        OR: [{ targetId: deviceId }, { targetId: driver.id }],
+      },
+    });
+    await prisma.user.deleteMany({ where: { id: driver.id } });
+    await app.close();
+  });
+
+  const mobile = (path: string) =>
+    request(server)
+      .get(`${API}${path}`)
+      .set('Authorization', `Bearer ${driver.token}`);
+
+  it('accepts each key only on its own routes', async () => {
+    // The unit's secret cannot impersonate the car...
+    await deviceRequest(
+      server,
+      unit,
+      `${API}/device/car/status`,
+      report('IDLE'),
+    ).expect(401);
+    // ...and the car's key can neither queue commands, read the dashboard
+    // view nor reach any other device route (medical events, heartbeat).
+    await deviceRequest(server, car, `${API}/device/car/commands`, {
+      kind: 'EMERGENCY',
+    }).expect(401);
+    await deviceRequest(server, car, `${API}/device/car`, undefined, {
+      method: 'GET',
+    }).expect(401);
+    await deviceRequest(server, car, `${API}/device/heartbeat`).expect(401);
+
+    const ok = await deviceRequest(
+      server,
+      car,
+      `${API}/device/car/status`,
+      report('IDLE'),
+    ).expect(200);
+    expect(dataOf<{ command: unknown }>(ok)).toEqual({ command: null });
+  });
+
+  it('carries an emergency from the dashboard to the car, audited', async () => {
+    const queued = await deviceRequest(
+      server,
+      unit,
+      `${API}/device/car/commands`,
+      { kind: 'EMERGENCY', cause: 'Cardiac' },
+    ).expect(200);
+    const command = dataOf<{ id: string; kind: string }>(queued);
+
+    const collected = await deviceRequest(
+      server,
+      car,
+      `${API}/device/car/status`,
+      report('IDLE'),
+    ).expect(200);
+    expect(dataOf<{ command: unknown }>(collected).command).toEqual({
+      id: command.id,
+      kind: 'EMERGENCY',
+    });
+
+    const confirmed = await deviceRequest(
+      server,
+      car,
+      `${API}/device/car/status`,
+      report('WARN', command.id),
+    ).expect(200);
+    expect(dataOf<{ command: unknown }>(confirmed).command).toBeNull();
+
+    const audit = await prisma.auditLog.findMany({
+      where: { targetId: deviceId, action: { startsWith: 'CAR_' } },
+      orderBy: { createdAt: 'asc' },
+      select: { action: true, actorType: true, metadata: true },
+    });
+    expect(audit.map((a) => a.action)).toEqual([
+      'CAR_COMMAND_QUEUED',
+      'CAR_COMMAND_DELIVERED',
+      'CAR_PULL_OVER_REPORTED',
+    ]);
+    expect(audit[0]).toMatchObject({
+      actorType: 'DEVICE',
+      metadata: { commandId: command.id, kind: 'EMERGENCY', cause: 'Cardiac' },
+    });
+
+    const view = await mobile('/mobile/car').expect(200);
+    expect(
+      dataOf<{ paired: boolean; status: { state: string } }>(view),
+    ).toMatchObject({ paired: true, status: { state: 'WARN' } });
+  });
+
+  it("hides the car's history from before the driver's pairing", async () => {
+    await prisma.vehicleDevice.update({
+      where: { id: deviceId },
+      data: { pairedAt: new Date() },
+    });
+    const view = await mobile('/mobile/car').expect(200);
+    expect(dataOf<{ timeline: unknown[] }>(view).timeline).toEqual([]);
+  });
+
+  it('keeps at most one pending command per car in the database', async () => {
+    const pending = {
+      deviceId,
+      kind: 'RESET' as const,
+      expiresAt: new Date(Date.now() + 30_000),
+    };
+    await prisma.carCommand.create({ data: pending });
+    await expect(prisma.carCommand.create({ data: pending })).rejects.toThrow();
+    await expect(
+      prisma.carCommand.create({
+        data: { ...pending, status: 'DELIVERED' },
+      }),
+    ).rejects.toThrow();
+  });
+});

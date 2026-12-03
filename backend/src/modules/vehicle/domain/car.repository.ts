@@ -8,6 +8,8 @@ import type {
 export interface CarSnapshot {
   deviceId: string;
   pairedUserId: string | null;
+  /** The timeline a driver sees starts here: never a previous driver's. */
+  pairedAt: Date | null;
   status: StoredCarStatus | null;
   reportedAt: Date | null;
 }
@@ -39,7 +41,12 @@ export abstract class CarRepository {
     at: Date,
   ): Promise<void>;
 
-  abstract timeline(deviceId: string, limit: number): Promise<CarEventRecord[]>;
+  /** Latest entries first, none older than `since`. */
+  abstract timeline(
+    deviceId: string,
+    since: Date | null,
+    limit: number,
+  ): Promise<CarEventRecord[]>;
 
   abstract createCommand(
     deviceId: string,
@@ -68,4 +75,10 @@ export abstract class CarRepository {
   ): Promise<boolean>;
 
   abstract familyAudience(userId: string): Promise<FamilyAudience>;
+
+  /** Retention: timeline entries before `before`. @returns rows removed. */
+  abstract deleteEventsBefore(before: Date): Promise<number>;
+
+  /** Retention: settled (delivered or expired) commands created before `before`. */
+  abstract deleteSettledCommandsBefore(before: Date): Promise<number>;
 }

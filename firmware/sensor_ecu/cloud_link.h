@@ -4,14 +4,16 @@
  * Once the car is on WiFi (set up from the app over Bluetooth), the gateway
  * reports the car state about once a second:
  *     POST <api>/device/car/status
- * signed with the cabin unit's secret exactly like the AI gateway
- * (backend: devices/domain/device-signature.ts). The answer carries the next
+ * signed like the AI gateway's requests (backend: devices/domain/device-signature.ts)
+ * but with the car key, derived from the cabin unit's secret by provision_car.py.
+ * The backend accepts that key on this route only. The answer carries the next
  * command queued by the dashboard (EMERGENCY or RESET), forwarded to the
  * Drive ECU and confirmed ("ack") in the next report.
  *
  * Setup, once, over the USB cable while the car is stopped:
  *     python -m gateway.provision_car --port COM5      (in AI module/dashboard_ai_models)
- * It sends one line {"cloud":"set","api":...,"serial":...,"secret":...,"ca":...}.
+ * It sends one line {"cloud":"set","api":...,"serial":...,"secret":...,"ca":...},
+ * where "secret" is the car key, never the unit's own secret.
  * Everything is stored in flash and survives power off: the car then works on
  * batteries with no cable. {"cloud":"none"} erases it.
  *
@@ -337,7 +339,7 @@ void task(void *) {
     }
     if (ok != lastOk) {
       if (ok) Serial.println("CLOUD connected");
-      else if (code == 401) Serial.println("CLOUD refused (401): check the serial, the secret and that the unit is active");
+      else if (code == 401) Serial.println("CLOUD refused (401): check the serial, the car key (provision again after a secret rotation) and that the unit is active");
       else Serial.printf("CLOUD error %d, retrying\n", code);
       lastOk = ok;
     }

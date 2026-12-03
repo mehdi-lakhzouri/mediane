@@ -1,4 +1,5 @@
 import type { UnitOfWork } from '../../../common/application/unit-of-work';
+import type { AuditService } from '../../audit/application/audit.service';
 import type { NotificationsService } from '../../notifications/application/notifications.service';
 import type {
   CarCommandKind,
@@ -22,6 +23,7 @@ class MemoryCars extends CarRepository {
   car: CarSnapshot = {
     deviceId: 'dev-1',
     pairedUserId: 'driver-1',
+    pairedAt: null,
     status: null,
     reportedAt: null,
   };
@@ -48,9 +50,16 @@ class MemoryCars extends CarRepository {
     this.events.push(...events.map((e) => ({ ...e, occurredAt: at })));
     return Promise.resolve();
   }
-  timeline(_id: string, limit: number) {
-    return Promise.resolve([...this.events].reverse().slice(0, limit));
+  timeline(_id: string, since: Date | null, limit: number) {
+    return Promise.resolve(
+      [...this.events]
+        .filter((e) => !since || e.occurredAt >= since)
+        .reverse()
+        .slice(0, limit),
+    );
   }
+  deleteEventsBefore = jest.fn(() => Promise.resolve(0));
+  deleteSettledCommandsBefore = jest.fn(() => Promise.resolve(0));
   createCommand(
     _id: string,
     kind: CarCommandKind,
@@ -119,29 +128,36 @@ const at = (seconds: number) => new Date(Date.UTC(2026, 11, 2, 10, 0, seconds));
 describe('CarService', () => {
   let cars: MemoryCars;
   let notify: jest.Mock;
+  let audit: { record: jest.Mock };
   let service: CarService;
 
   beforeEach(() => {
     cars = new MemoryCars();
     notify = jest.fn(() => Promise.resolve(1));
     const uow: UnitOfWork = { run: <T>(work: () => Promise<T>) => work() };
-    service = new CarService(cars, uow, {
-      notify,
-    } as unknown as NotificationsService);
+    audit = { record: jest.fn(() => Promise.resolve()) };
+    service = new CarService(
+      cars,
+      uow,
+      { notify } as unknown as NotificationsService,
+      audit as unknown as AuditService,
+    );
   });
 
   it('hands a queued emergency to the car on its next report, until confirmed', async () => {
-    await service.report('dev-1', status('IDLE'), undefined, at(0));
+    await service.report('dev-1', status('IDLE'), undefined, undefined, at(0));
     const queued = await service.queueCommand(
       'dev-1',
       'EMERGENCY',
       'Cardiac',
+      undefined,
       at(1),
     );
 
     const first = await service.report(
       'dev-1',
       status('IDLE'),
+      undefined,
       undefined,
       at(2),
     );
@@ -152,6 +168,7 @@ describe('CarService', () => {
       'dev-1',
       status('IDLE'),
       undefined,
+      undefined,
       at(3),
     );
     expect(again.command?.id).toBe(queued.id);
@@ -160,6 +177,7 @@ describe('CarService', () => {
       'dev-1',
       status('WARN'),
       queued.id,
+      undefined,
       at(4),
     );
     expect(confirmed.command).toBeNull();
@@ -167,10 +185,11 @@ describe('CarService', () => {
   });
 
   it('never delivers a command the car did not collect within 30 s', async () => {
-    await service.queueCommand('dev-1', 'EMERGENCY', null, at(0));
+    await service.queueCommand('dev-1', 'EMERGENCY', null, undefined, at(0));
     const late = await service.report(
       'dev-1',
       status('IDLE'),
+      undefined,
       undefined,
       at(31),
     );
@@ -179,11 +198,18 @@ describe('CarService', () => {
   });
 
   it('keeps only the latest command', async () => {
-    await service.queueCommand('dev-1', 'EMERGENCY', null, at(0));
-    const reset = await service.queueCommand('dev-1', 'RESET', null, at(1));
+    await service.queueCommand('dev-1', 'EMERGENCY', null, undefined, at(0));
+    const reset = await service.queueCommand(
+      'dev-1',
+      'RESET',
+      null,
+      undefined,
+      at(1),
+    );
     const answer = await service.report(
       'dev-1',
       status('PARKED'),
+      undefined,
       undefined,
       at(2),
     );
@@ -191,10 +217,11 @@ describe('CarService', () => {
   });
 
   it('tells the driver and their family when the car starts pulling over', async () => {
-    await service.report('dev-1', status('IDLE'), undefined, at(0));
+    await service.report('dev-1', status('IDLE'), undefined, undefined, at(0));
     await service.report(
       'dev-1',
       status('WARN', { speed: 20 }),
+      undefined,
       undefined,
       at(1),
     );
@@ -208,32 +235,56 @@ describe('CarService', () => {
     });
 
     notify.mockClear();
-    await service.report('dev-1', status('MOVE'), undefined, at(2));
-    await service.report('dev-1', status('STOP_IN_LANE'), undefined, at(3));
-    await service.report('dev-1', status('PARKED'), undefined, at(4));
+    await service.report('dev-1', status('MOVE'), undefined, undefined, at(2));
+    await service.report(
+      'dev-1',
+      status('STOP_IN_LANE'),
+      undefined,
+      undefined,
+      at(3),
+    );
+    await service.report(
+      'dev-1',
+      status('PARKED'),
+      undefined,
+      undefined,
+      at(4),
+    );
     expect(notify.mock.calls).toEqual([
       ['driver-1', { type: 'CAR_PARKED_SAFELY' }],
     ]);
   });
 
   it('does not raise a new emergency when a car comes back online mid pull-over', async () => {
-    await service.report('dev-1', status('NORMAL'), undefined, at(0));
-    await service.report('dev-1', status('WARN'), undefined, at(30));
+    await service.report(
+      'dev-1',
+      status('NORMAL'),
+      undefined,
+      undefined,
+      at(0),
+    );
+    await service.report('dev-1', status('WARN'), undefined, undefined, at(30));
     expect(notify).not.toHaveBeenCalled();
   });
 
   it('still accepts the report when notifying fails', async () => {
     notify.mockRejectedValue(new Error('push down'));
-    await service.report('dev-1', status('IDLE'), undefined, at(0));
+    await service.report('dev-1', status('IDLE'), undefined, undefined, at(0));
     await expect(
-      service.report('dev-1', status('WARN'), undefined, at(1)),
+      service.report('dev-1', status('WARN'), undefined, undefined, at(1)),
     ).resolves.toEqual({ command: null });
   });
 
   it("shows the driver their car's live state and timeline", async () => {
-    await service.report('dev-1', status('IDLE'), undefined, at(0));
-    await service.queueCommand('dev-1', 'EMERGENCY', 'Stroke', at(1));
-    await service.report('dev-1', status('WARN'), undefined, at(2));
+    await service.report('dev-1', status('IDLE'), undefined, undefined, at(0));
+    await service.queueCommand(
+      'dev-1',
+      'EMERGENCY',
+      'Stroke',
+      undefined,
+      at(1),
+    );
+    await service.report('dev-1', status('WARN'), undefined, undefined, at(2));
 
     const view = await service.driverView('driver-1', at(3));
     expect(view).toMatchObject({
@@ -257,5 +308,67 @@ describe('CarService', () => {
       status: null,
       timeline: [],
     });
+  });
+
+  it("never shows a driver the previous driver's timeline", async () => {
+    await service.report('dev-1', status('WARN'), undefined, undefined, at(0));
+    cars.car = { ...cars.car, pairedAt: at(5) };
+    await service.report('dev-1', status('IDLE'), undefined, undefined, at(6));
+
+    const view = await service.driverView('driver-1', at(7));
+    expect(view.timeline.map((e) => e.text)).toEqual(['Stopped, ready']);
+  });
+
+  it('audits every command queued for the car and its delivery', async () => {
+    const client = {
+      requestId: 'req-1',
+      ipAddress: '10.0.0.2',
+      userAgent: null,
+    };
+    const queued = await service.queueCommand(
+      'dev-1',
+      'EMERGENCY',
+      'Cardiac',
+      client,
+      at(0),
+    );
+    expect(audit.record).toHaveBeenCalledWith({
+      action: 'CAR_COMMAND_QUEUED',
+      actor: { type: 'DEVICE', userId: null },
+      target: { type: 'DEVICE', id: 'dev-1' },
+      client,
+      metadata: { commandId: queued.id, kind: 'EMERGENCY', cause: 'Cardiac' },
+    });
+
+    audit.record.mockClear();
+    await service.report('dev-1', status('IDLE'), queued.id, undefined, at(1));
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'CAR_COMMAND_DELIVERED',
+        metadata: { commandId: queued.id },
+      }),
+    );
+
+    // A stale or forged acknowledgement is not audited as a delivery.
+    audit.record.mockClear();
+    await service.report('dev-1', status('IDLE'), queued.id, undefined, at(2));
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it('audits the start of a pull-over', async () => {
+    await service.report(
+      'dev-1',
+      status('NORMAL'),
+      undefined,
+      undefined,
+      at(0),
+    );
+    await service.report('dev-1', status('WARN'), undefined, undefined, at(1));
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'CAR_PULL_OVER_REPORTED',
+        metadata: { state: 'WARN' },
+      }),
+    );
   });
 });

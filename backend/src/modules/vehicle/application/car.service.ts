@@ -1,5 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
+import type { ClientContext } from '../../../common/application/client-context';
 import { UnitOfWork } from '../../../common/application/unit-of-work';
+import { AuditService } from '../../audit/application/audit.service';
 import { NotificationsService } from '../../notifications/application/notifications.service';
 import {
   type CarAlert,
@@ -41,16 +43,19 @@ export class CarService {
     private readonly cars: CarRepository,
     private readonly uow: UnitOfWork,
     private readonly notifications: NotificationsService,
+    private readonly audit: AuditService,
   ) {}
 
   /**
    * A status report from the car's gateway. Confirms the command it
-   * forwarded (if any) and answers with the next one to forward.
+   * forwarded (if any) and answers with the next one to forward. A delivered
+   * command and the start of a pull-over are audited with the report.
    */
   async report(
     deviceId: string,
     report: CarStatusReport,
     ackCommandId: string | undefined,
+    client?: ClientContext,
     now = new Date(),
   ): Promise<{ command: PendingCommand | null }> {
     const { alert, pairedUserId, command } = await this.uow.run(async () => {
@@ -65,14 +70,31 @@ export class CarService {
       await this.cars.saveStatus(deviceId, status, now);
       await this.cars.addEvents(deviceId, outcome.events, now);
 
-      if (ackCommandId) {
-        await this.cars.markDelivered(deviceId, ackCommandId, now);
+      if (
+        ackCommandId &&
+        (await this.cars.markDelivered(deviceId, ackCommandId, now))
+      ) {
+        await this.audit.record({
+          action: 'CAR_COMMAND_DELIVERED',
+          ...deviceActor(deviceId),
+          client,
+          metadata: { commandId: ackCommandId },
+        });
       }
       await this.cars.expireCommands(deviceId, now);
       const next = await this.cars.nextCommand(deviceId, now);
+      // A car coming back online in a pull-over state is not a new emergency.
+      const alert = stale ? null : outcome.alert;
+      if (alert === 'PULLING_OVER') {
+        await this.audit.record({
+          action: 'CAR_PULL_OVER_REPORTED',
+          ...deviceActor(deviceId),
+          client,
+          metadata: { state: report.state },
+        });
+      }
       return {
-        // A car coming back online in a pull-over state is not a new emergency.
-        alert: stale ? null : outcome.alert,
+        alert,
         pairedUserId: previous?.pairedUserId ?? null,
         command: next ? { id: next.id, kind: next.kind } : null,
       };
@@ -82,11 +104,15 @@ export class CarService {
     return { command };
   }
 
-  /** Queued by the cabin unit's dashboard; replaces any command not yet collected. */
+  /**
+   * Queued by the cabin unit's dashboard; replaces any command not yet
+   * collected. Audited: a command can stop the car.
+   */
   async queueCommand(
     deviceId: string,
     kind: CarCommandKind,
     cause: string | null,
+    client?: ClientContext,
     now = new Date(),
   ): Promise<CarCommandRecord> {
     return this.uow.run(async () => {
@@ -104,6 +130,12 @@ export class CarService {
         [{ state: state ?? 'IDLE', text: commandText(kind, cause) }],
         now,
       );
+      await this.audit.record({
+        action: 'CAR_COMMAND_QUEUED',
+        ...deviceActor(deviceId),
+        client,
+        metadata: { commandId: command.id, kind, cause },
+      });
       return command;
     });
   }
@@ -129,7 +161,11 @@ export class CarService {
     }
     const [view, timeline] = await Promise.all([
       this.view(snapshot, now),
-      this.cars.timeline(snapshot.deviceId, CarPolicy.TIMELINE_LENGTH),
+      this.cars.timeline(
+        snapshot.deviceId,
+        snapshot.pairedAt,
+        CarPolicy.TIMELINE_LENGTH,
+      ),
     ]);
     return { paired: true, ...view, timeline };
   }
@@ -174,4 +210,11 @@ export class CarService {
       this.logger.error(`Car alert ${alert} failed: ${String(error)}`);
     }
   }
+}
+
+function deviceActor(deviceId: string) {
+  return {
+    actor: { type: 'DEVICE', userId: null },
+    target: { type: 'DEVICE', id: deviceId },
+  } as const;
 }

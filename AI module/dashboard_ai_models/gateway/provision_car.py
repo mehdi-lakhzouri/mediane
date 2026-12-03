@@ -4,8 +4,11 @@ The ESP32 stores it in flash: afterwards the car runs on batteries with no cable
 reports its state to the backend over WiFi and collects the dashboard's commands.
 The WiFi network itself is set from the mobile app over Bluetooth.
 
-Uses the cabin unit configured with `python -m gateway.configure` (same serial and
-secret: the car and the AI are one cabin unit for the backend).
+Uses the cabin unit configured with `python -m gateway.configure`: same serial, but
+the car never receives the unit's secret. It gets a key derived from it
+(HMAC-SHA256(secret, "cabinguard/car-link/v1")), which the backend accepts only on
+the car's status route. An ESP32 taken apart therefore cannot report medical events
+or queue commands. Rotating the unit's secret rotates the car key: provision again.
 
     python -m gateway.provision_car                 # first ESP32 found
     python -m gateway.provision_car --port COM5
@@ -14,6 +17,9 @@ secret: the car and the AI are one cabin unit for the backend).
 The car must be stopped (IDLE or PARKED), or the ESP32 refuses.
 """
 import argparse
+import base64
+import hashlib
+import hmac
 import json
 import ssl
 import sys
@@ -26,6 +32,14 @@ from .dashboard import load_config
 # Caddy (deploy/) gets its certificates from Let's Encrypt: trust its two roots.
 DEFAULT_ROOTS = ("ISRG Root X1", "ISRG Root X2")
 REPLY_TIMEOUT_S = 8
+# Must match CAR_KEY_CONTEXT in backend/src/modules/devices/domain/device-signature.ts.
+CAR_KEY_CONTEXT = b"cabinguard/car-link/v1"
+
+
+def car_key(unit_secret: bytes) -> str:
+    """base64url of the car's signing key, derived from the unit's 32-byte secret."""
+    key = hmac.new(unit_secret, CAR_KEY_CONTEXT, hashlib.sha256).digest()
+    return base64.urlsafe_b64encode(key).rstrip(b"=").decode("ascii")
 
 
 def _trusted_roots():
@@ -124,9 +138,10 @@ def main(argv=None):
         config = load_config()
         if not config.get("serial") or not config.get("secret"):
             raise SystemExit("No cabin unit configured. Run python -m gateway.configure first.")
-        DeviceClient(config["api"], config["serial"], config["secret"], allow_insecure=True)  # validates them
+        unit = DeviceClient(config["api"], config["serial"], config["secret"], allow_insecure=True)  # validates them
         api = config["api"].rstrip("/")
-        payload = {"cloud": "set", "api": api, "serial": config["serial"], "secret": config["secret"], "ca": ""}
+        # The firmware's "secret" field holds the car key, never the unit's own secret.
+        payload = {"cloud": "set", "api": api, "serial": config["serial"], "secret": car_key(unit.secret), "ca": ""}
         if urllib.parse.urlsplit(api).scheme == "https":
             if args.ca_file:
                 with open(args.ca_file, encoding="ascii") as f:
