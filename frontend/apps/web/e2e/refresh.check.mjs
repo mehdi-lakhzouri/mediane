@@ -69,12 +69,12 @@ check(
 await context.clearCookies();
 since();
 await page.goto(`${WEB}/dashboard`, { waitUntil: "networkidle" });
-await page.waitForURL(`${WEB}/`, { timeout: 15000 }).catch(() => {});
+await page.waitForURL(`${WEB}/sign-in`, { timeout: 15000 }).catch(() => {});
 await page.waitForTimeout(800);
 const afterDeath = since();
 check(
   "a dead session lands on sign-in instead of looping",
-  new URL(page.url()).pathname === "/" &&
+  new URL(page.url()).pathname === "/sign-in" &&
     afterDeath.filter((c) => c === "POST /api/v1/auth/refresh").length <= 1,
   `url=${new URL(page.url()).pathname} calls=[${afterDeath.join(", ")}]`,
 );

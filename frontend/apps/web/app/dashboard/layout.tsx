@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { MotionConfig } from "framer-motion";
 import { LoaderCircle } from "lucide-react";
@@ -80,28 +80,42 @@ export default function DashboardLayout({
   const [density, setDensity] = useState<DashboardDensity>("comfortable");
   const [navigationMode, setNavigationMode] =
     useState<DashboardNavigationMode>("sidebar");
+  const userCheck = useRef<Promise<CurrentUser> | null>(null);
+
+  // A navigation can change the router's identity while the session check
+  // is still running. Keep the check independent of navigation.
+  const routerRef = useRef(router);
+  useEffect(() => {
+    routerRef.current = router;
+  }, [router]);
 
   // Server-side guards remain authoritative; this only avoids rendering the
   // shell for a visitor without a session (sent to sign in) or an
   // administrator who has not finished onboarding (sent to the missing step).
   useEffect(() => {
     let active = true;
-    getCurrentUser()
+    // React Strict Mode replays this effect in development. Both passes
+    // should observe the same request and share its refresh attempt.
+    const check = (userCheck.current ??= getCurrentUser());
+    void check
       .then((user) => {
         if (!active) return;
         if (user.accountState !== "ACTIVE") {
-          router.replace(destinationFor(user.accountState));
+          routerRef.current.replace(destinationFor(user.accountState));
           return;
         }
         setAuth({ kind: "authenticated", user });
       })
       .catch(() => {
         if (active) setAuth({ kind: "unauthenticated" });
+      })
+      .finally(() => {
+        if (userCheck.current === check) userCheck.current = null;
       });
     return () => {
       active = false;
     };
-  }, [router]);
+  }, []);
 
   useEffect(() => {
     setCollapsed(readCollapsed());
@@ -132,8 +146,8 @@ export default function DashboardLayout({
   );
 
   useEffect(() => {
-    if (auth.kind === "unauthenticated") router.replace("/sign-in");
-  }, [auth.kind, router]);
+    if (auth.kind === "unauthenticated") window.location.replace("/sign-in");
+  }, [auth.kind]);
 
   useEffect(() => {
     const updateUser = (event: Event) => {
