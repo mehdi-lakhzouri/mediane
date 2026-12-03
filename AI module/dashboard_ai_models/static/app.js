@@ -81,6 +81,8 @@ function handle(m) {
     case "status": return toast(m.text, "", (m.seconds || 4) * 1000);
     case "idle": return onIdle(m);
     case "error": return toast(m.text, "error", 8000);
+    case "vehicle": return onVehicle(m);
+    case "vehicle_log": return onVehicleLog(m);
   }
 }
 
@@ -95,6 +97,113 @@ function onGateway(m) {
     ? `${m.sent} détection(s) envoyée(s) · ${m.pending} en attente · ${m.quarantined} refusée(s)` : "";
   $("gatewayError").hidden = !m.error;
   $("gatewayError").textContent = m.error || "";
+}
+
+// ------------------------------------------------------------------ vehicle (robot car)
+const ROBOT_STATE = {
+  IDLE: ["Stopped, ready", ""], NORMAL: ["Driving", "normal"], WARN: ["Hazards on, slowing down", "warning"],
+  CHECK: ["Checking the roadside", "warning"], MOVE: ["Moving to the curb", "warning"],
+  STRAIGHTEN: ["Straightening", "warning"], STOP_IN_LANE: ["Stopping in lane", "critical"],
+  PARKED: ["Parked, braked", "critical"],
+};
+let vehicle = null;
+
+let portsKey = "";
+function renderPorts(v) {
+  const sel = $("vPort");
+  const key = JSON.stringify([v.selected, v.ports]);
+  if (key === portsKey || document.activeElement === sel) return;   // don't rebuild while the list is open
+  portsKey = key;
+  const opts = [["auto", "Auto-detect ESP32"]]
+    .concat(v.ports.map((p) => [p.device, `${p.device}${p.esp32 ? " · ESP32" : ""} · ${p.desc.replace(` (${p.device})`, "")}`]))
+    .concat(v.cloud_available ? [["cloud", "Through the backend (WiFi)"]] : [])
+    .concat([["fake", "Simulated robot"], ["off", "Off"]]);
+  if (!opts.some(([val]) => val === v.selected)) opts.splice(1, 0, [v.selected, `${v.selected} (not found)`]);
+  sel.innerHTML = opts.map(([val, txt]) => `<option value="${esc(val)}">${esc(txt)}</option>`).join("");
+  sel.value = v.selected;
+}
+$("vPort").onchange = (e) => { send({ cmd: "robot_port", port: e.target.value }); e.target.blur(); };
+
+function onVehicle(v) {
+  vehicle = v;
+  renderPorts(v);
+  const link = $("vLink");
+  const cloud = v.selected === "cloud";
+  const linkText = { off: "robot link off",
+                     silent: cloud ? "backend reached, the car is not reporting (WiFi off?)" : `${v.port}: no answer`,
+                     searching: cloud ? "cannot reach the backend" :
+                       v.selected === "auto" ? "no ESP32 found, plug in the robot" : `cannot open ${v.selected}`,
+                     connected: cloud ? "car reporting through the backend (WiFi)" : `connected on ${v.port}` }[v.link];
+  link.textContent = linkText;
+  link.className = `v-link ${v.link === "connected" ? "ok" : v.link === "off" ? "" : "bad"}`;
+
+  const cmd = $("vCmd");
+  if (v.mode === "warning") {
+    cmd.textContent = `Alarm: 1 in ${Math.ceil(v.countdown)} s`; cmd.className = "v-big warning";
+    if (cloud) cmd.textContent = `Alarm: emergency in ${Math.ceil(v.countdown)} s`;
+    $("vCmdWhy").textContent = `${v.cause}, driver can cancel`;
+  } else if (v.mode === "emergency") {
+    cmd.textContent = "1 EMERGENCY"; cmd.className = "v-big critical";
+    $("vCmdWhy").textContent = cloud ? `${v.cause || "emergency"}: sent through the backend, the car pulls over`
+                                     : `${v.cause || "emergency"}: pull over`;
+  } else if (v.mode === "driving") {
+    cmd.textContent = "0 normal"; cmd.className = "v-big normal";
+    $("vCmdWhy").textContent = "repeated every 100 ms (keep-alive)";
+  } else {
+    cmd.textContent = "none"; cmd.className = "v-big";
+    $("vCmdWhy").textContent = cloud || (v.robot && v.robot.state === "IDLE")
+      ? "robot waits stopped: an emergency makes it pull over" : "press Start driving";
+  }
+
+  const r = v.robot;
+  const st = $("vState");
+  if (r) {
+    const [text, cls] = ROBOT_STATE[r.state] || [r.state, ""];
+    st.textContent = text; st.className = `v-big ${cls}`;
+    $("vStateWhy").textContent = `${r.state} · sensor link ${r.link}${r.faults !== "0" && r.faults !== "0x00" ? ` · faults ${r.faults}` : ""}`;
+    $("vMotion").textContent = `${r.spd} % · ${r.steer}°`;
+    const cm = (mm) => `${Math.round(Number(mm) / 10)}`;
+    $("vDist").textContent = `${cm(r.f)} / ${cm(r.r)} / ${cm(r.b)} cm`;
+  } else {
+    st.textContent = "–"; st.className = "v-big";
+    $("vStateWhy").textContent = v.link === "off" ? "choose a port on the left" : "";
+    $("vMotion").textContent = "–"; $("vDist").textContent = "–";
+  }
+
+  const state = r ? r.state : null;
+  $("vStart").disabled = cloud || !(v.mode === "idle" && state === "IDLE");
+  $("vCancel").disabled = v.mode !== "warning";
+  const pullingOver = ["WARN", "CHECK", "MOVE", "STRAIGHTEN", "STOP_IN_LANE"].includes(state);
+  // parked: reset the car; alarm the car did not act on: clear it so the next one is handled
+  $("vReset").disabled = !(state === "PARKED" || (v.mode === "emergency" && !pullingOver));
+  if (v.mode !== "warning") $("vCancel").classList.remove("holding");
+  $("vehicle").className = `vehicle panel ${v.mode === "warning" ? "v-warning" : v.mode === "emergency" ? "v-emergency" : ""}`;
+}
+
+function onVehicleLog(m) {
+  if (m.level === "robot" && /^\[\d+\]/.test(m.text)) {
+    m.text = m.text.replace(/^\[\d+\]\s*/, "robot ");            // "[1234] NORMAL -> WARN" -> "robot NORMAL -> WARN"
+  }
+  const cls = m.level === "alarm" || m.level === "error" ? "" : "muted";
+  logLine(clock.shown, `<b>Vehicle:</b> <span class="${cls}">${esc(m.text)}</span>`);
+  if (m.level === "error") toast(m.text, "error");
+}
+
+$("vStart").onclick = () => send({ cmd: "robot_start" });
+$("vReset").onclick = () => send({ cmd: "robot_reset" });
+{
+  // the driver must hold the button 2 s: a deliberate action that also shows they are responsive
+  const b = $("vCancel");
+  let timer = null;
+  const down = (e) => {
+    if (b.disabled) return;
+    e.preventDefault();
+    b.classList.add("holding");
+    timer = setTimeout(() => { b.classList.remove("holding"); send({ cmd: "robot_cancel" }); }, 2000);
+  };
+  const up = () => { clearTimeout(timer); b.classList.remove("holding"); };
+  b.addEventListener("pointerdown", down);
+  for (const ev of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(ev, up);
 }
 
 function onHello(m) {

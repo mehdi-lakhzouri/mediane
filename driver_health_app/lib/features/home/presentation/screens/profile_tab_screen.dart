@@ -124,6 +124,17 @@ class ProfileTabScreen extends ConsumerWidget {
                     _Group(
                       children: [
                         _Row(
+                          icon: Icons.directions_car_filled_outlined,
+                          label: 'My car',
+                          detail: 'Pair the car, WiFi or GSM, live state',
+                          onTap: () => unawaited(context.push(AppRoutes.car)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    _Group(
+                      children: [
+                        _Row(
                           icon: Icons.shield_outlined,
                           label: 'Security',
                           detail: dashboard == null

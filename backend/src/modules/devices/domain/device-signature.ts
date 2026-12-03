@@ -43,6 +43,25 @@ export function signRequest(secret: Buffer, parts: SignedRequestParts): string {
     .digest('hex');
 }
 
+/**
+ * Domain-separation label of the car link key. Changing it invalidates every
+ * provisioned car: bump the version and re-provision instead.
+ */
+export const CAR_KEY_CONTEXT = 'cabinguard/car-link/v1';
+
+/**
+ * Key the robot car's gateway ECU signs with, derived from the cabin unit's
+ * secret: HMAC_SHA256(secret, CAR_KEY_CONTEXT).
+ *
+ * The car is an exposed board with the key in flash. Its own key is accepted
+ * only on the car routes, and the unit's secret cannot be recovered from it,
+ * so a car taken apart cannot report medical events or queue commands.
+ * Rotating the unit's secret rotates this key too.
+ */
+export function deriveCarKey(unitSecret: Buffer): Buffer {
+  return createHmac('sha256', unitSecret).update(CAR_KEY_CONTEXT).digest();
+}
+
 /** Constant-time comparison; malformed signatures simply fail. */
 export function isValidSignature(
   secret: Buffer,

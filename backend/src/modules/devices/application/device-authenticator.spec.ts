@@ -1,9 +1,17 @@
 import type { SafetyConfig } from '../../../config';
 import { AppMetrics } from '../../../infrastructure/observability/app-metrics';
-import { type DeviceCredentials, DeviceStatus } from '../domain/device';
+import {
+  DeviceCredential,
+  type DeviceCredentials,
+  DeviceStatus,
+} from '../domain/device';
 import { DeviceAuthenticationError } from '../domain/device.errors';
 import type { DeviceRepository } from '../domain/device.repository';
-import { DeviceHeaders, signRequest } from '../domain/device-signature';
+import {
+  deriveCarKey,
+  DeviceHeaders,
+  signRequest,
+} from '../domain/device-signature';
 import { DeviceSecretCipher } from '../infrastructure/device-secret.cipher';
 import {
   DeviceAuthenticator,
@@ -120,6 +128,46 @@ describe('DeviceAuthenticator', () => {
     await expect(
       authenticator.authenticate(signed(), now),
     ).resolves.toBeTruthy();
+  });
+
+  describe('car credential', () => {
+    const carKey = deriveCarKey(secret);
+    const asCar = (request: IncomingDeviceRequest): IncomingDeviceRequest => ({
+      ...request,
+      credential: DeviceCredential.CAR,
+    });
+
+    it('accepts the derived car key on a car route', async () => {
+      await expect(
+        authenticator.authenticate(asCar(signed({ key: carKey })), now),
+      ).resolves.toMatchObject({ id: stored!.id });
+    });
+
+    it('refuses the car key on a unit route', async () => {
+      await expect(
+        authenticator.authenticate(signed({ key: carKey }), now),
+      ).rejects.toThrow(DeviceAuthenticationError);
+      expect(await failures('invalid_signature')).toBe(1);
+    });
+
+    it("refuses the unit's own secret on a car route", async () => {
+      await expect(
+        authenticator.authenticate(asCar(signed()), now),
+      ).rejects.toThrow(DeviceAuthenticationError);
+    });
+
+    it('matches the derivation of the provisioning script', () => {
+      // Same vector as AI module/dashboard_ai_models/tests/test_provision_car.py.
+      expect(carKey.toString('base64url')).toBe(
+        'YoJ-HEA4RhHwcp67cWm1l9kmPWlBaZBW7WZHDQoz2o4',
+      );
+    });
+
+    it('is not the unit secret and changes when the secret rotates', () => {
+      expect(carKey.equals(secret)).toBe(false);
+      expect(carKey).toHaveLength(32);
+      expect(deriveCarKey(Buffer.alloc(32, 9)).equals(carKey)).toBe(false);
+    });
   });
 
   it.each([

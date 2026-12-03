@@ -32,6 +32,18 @@ export interface DeviceCredentials {
   secretEnc: string;
 }
 
+/**
+ * Which key a signed request must carry. The cabin unit signs with its own
+ * secret; the robot car's gateway with a key derived from it
+ * (`deriveCarKey`), accepted only on the car's status route.
+ */
+export const DeviceCredential = {
+  UNIT: 'UNIT',
+  CAR: 'CAR',
+} as const;
+export type DeviceCredential =
+  (typeof DeviceCredential)[keyof typeof DeviceCredential];
+
 /** The unit behind a verified request. */
 export interface AuthenticatedDevice {
   id: string;

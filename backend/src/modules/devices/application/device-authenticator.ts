@@ -4,10 +4,15 @@ import {
   AppMetrics,
   type DeviceAuthFailureReason,
 } from '../../../infrastructure/observability/app-metrics';
-import { type AuthenticatedDevice, DeviceStatus } from '../domain/device';
+import {
+  type AuthenticatedDevice,
+  DeviceCredential,
+  DeviceStatus,
+} from '../domain/device';
 import { DeviceAuthenticationError } from '../domain/device.errors';
 import { DeviceRepository } from '../domain/device.repository';
 import {
+  deriveCarKey,
   DeviceHeaders,
   isFreshTimestamp,
   isValidSignature,
@@ -22,11 +27,14 @@ export interface IncomingDeviceRequest {
   header(name: string): string | undefined;
   /** Exact bytes received; empty for bodiless requests. */
   rawBody: Buffer;
+  /** Key the route accepts; defaults to the unit's own secret. */
+  credential?: DeviceCredential;
 }
 
 /**
  * Verifies a signed device request: known active unit, fresh timestamp,
- * valid HMAC, nonce never seen before. Every failure looks the same to the
+ * valid HMAC with the key the route accepts (unit or car), nonce never seen
+ * before. Every failure looks the same to the
  * caller (the reason is only counted in metrics). The nonce is consumed only
  * after the signature checks out, so forged requests cannot burn a legitimate
  * unit's nonces.
@@ -71,7 +79,11 @@ export class DeviceAuthenticator {
 
     let secret: Buffer;
     try {
-      secret = this.cipher.decrypt(device.secretEnc, device.id);
+      const unitSecret = this.cipher.decrypt(device.secretEnc, device.id);
+      secret =
+        request.credential === DeviceCredential.CAR
+          ? deriveCarKey(unitSecret)
+          : unitSecret;
     } catch {
       // Key rotation mistake or tampering: never leak which.
       this.logger.error(`Device secret could not be decrypted (${device.id})`);

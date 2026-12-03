@@ -10,6 +10,7 @@ import 'package:driver_health_app/features/account_activation/presentation/scree
 import 'package:driver_health_app/features/auth/presentation/screens/login_screen.dart';
 import 'package:driver_health_app/features/auth/presentation/screens/mfa_verification_screen.dart';
 import 'package:driver_health_app/features/auth/presentation/screens/secure_account_screen.dart';
+import 'package:driver_health_app/features/car/car_routes.dart';
 import 'package:driver_health_app/features/driver_profile/presentation/screens/driver_profile_screen.dart';
 import 'package:driver_health_app/features/driver_profile/presentation/screens/emergency_contacts_screen.dart';
 import 'package:driver_health_app/features/driver_profile/presentation/screens/profile_photo_screen.dart';
@@ -245,6 +246,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ...familyRoutes,
       ...safetyRoutes,
       ...notificationsRoutes,
+      ...carRoutes,
       GoRoute(
         path: AppRoutes.editProfile,
         name: 'editProfile',

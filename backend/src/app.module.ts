@@ -34,6 +34,7 @@ import { SafetyModule } from './modules/safety/safety.module';
 import { SecurityModule } from './modules/security/security.module';
 import { SessionsModule } from './modules/sessions/sessions.module';
 import { UsersModule } from './modules/users/users.module';
+import { VehicleModule } from './modules/vehicle/vehicle.module';
 
 @Module({
   imports: [
@@ -73,6 +74,7 @@ import { UsersModule } from './modules/users/users.module';
     FamiliesModule,
     DevicesModule,
     SafetyModule,
+    VehicleModule,
     AdminModule,
     HealthModule,
   ],
