@@ -14,6 +14,8 @@ import {
 import { LoggingModule } from './infrastructure/logging/logging.module';
 import { ObservabilityModule } from './infrastructure/observability/observability.module';
 import { PrismaModule } from './infrastructure/prisma/prisma.module';
+import { SecurityEventsModule } from './infrastructure/security-events/security-events.module';
+import { SensitiveDataAccessInterceptor } from './infrastructure/security-events/sensitive-data-access';
 import { AdminModule } from './modules/admin/admin.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -46,6 +48,7 @@ import { VehicleModule } from './modules/vehicle/vehicle.module';
     }),
     LoggingModule,
     ObservabilityModule,
+    SecurityEventsModule,
     ThrottlerModule.forRootAsync({
       inject: [throttleConfig.KEY],
       useFactory: (throttle: ThrottleConfig) => ({
@@ -88,6 +91,8 @@ import { VehicleModule } from './modules/vehicle/vehicle.module';
     { provide: APP_GUARD, useClass: AccountStateGuard },
     { provide: APP_PIPE, useFactory: createValidationPipe },
     { provide: APP_INTERCEPTOR, useClass: ResponseEnvelopeInterceptor },
+    // Inner to the envelope: sees the handler's own result (row counts).
+    { provide: APP_INTERCEPTOR, useClass: SensitiveDataAccessInterceptor },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
   ],
 })

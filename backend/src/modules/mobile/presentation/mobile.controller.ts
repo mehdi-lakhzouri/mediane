@@ -1,4 +1,5 @@
 import { Controller, Get, HttpStatus } from '@nestjs/common';
+import { SensitiveDataAccess } from '../../../infrastructure/security-events/sensitive-data-access';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   ApiEnvelopeResponse,
@@ -37,6 +38,11 @@ export class MobileController {
   }
 
   /** Drivers with a completed account only (the default ACTIVE state). */
+  @SensitiveDataAccess({
+    action: 'privacy.medical_data_read',
+    category: 'medical_event',
+    scope: 'self',
+  })
   @Get('dashboard')
   @Roles(Role.DRIVER)
   @ApiMobileAuth()

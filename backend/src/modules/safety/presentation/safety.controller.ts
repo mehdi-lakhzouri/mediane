@@ -9,6 +9,7 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
+import { SensitiveDataAccess } from '../../../infrastructure/security-events/sensitive-data-access';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { ClientContext } from '../../../common/application/client-context';
 import { PaginationQueryDto } from '../../../common/http/dto/pagination-query.dto';
@@ -70,6 +71,11 @@ export class SafetyController {
     private readonly response: IncidentResponseService,
   ) {}
 
+  @SensitiveDataAccess({
+    action: 'privacy.medical_data_read',
+    category: 'medical_event',
+    scope: 'self',
+  })
   @Get('safety/events')
   @ApiOperation({ summary: 'My detections and SOS presses, newest first' })
   @ApiEnvelopeResponse(MedicalEventSummaryResponse, { isArray: true })
@@ -88,6 +94,12 @@ export class SafetyController {
     });
   }
 
+  @SensitiveDataAccess({
+    action: 'privacy.medical_data_read',
+    category: 'medical_event',
+    scope: 'self',
+    target: { param: 'eventId', type: 'MEDICAL_EVENT' },
+  })
   @Get('safety/events/:eventId')
   @ApiOperation({ summary: 'One of my events, with readings and location' })
   @ApiEnvelopeResponse(MedicalEventResponse)
@@ -98,6 +110,11 @@ export class SafetyController {
     return presentEvent(await this.queries.getEvent(me.userId, eventId));
   }
 
+  @SensitiveDataAccess({
+    action: 'privacy.medical_data_read',
+    category: 'incident',
+    scope: 'self',
+  })
   @Get('safety/incidents')
   @ApiOperation({ summary: 'My incidents, newest first' })
   @ApiEnvelopeResponse(IncidentResponse, { isArray: true })
@@ -116,6 +133,11 @@ export class SafetyController {
     });
   }
 
+  @SensitiveDataAccess({
+    action: 'privacy.medical_data_read',
+    category: 'incident',
+    scope: 'self',
+  })
   @Get('safety/incidents/active')
   @ApiOperation({
     summary:
@@ -129,6 +151,12 @@ export class SafetyController {
     return detail ? presentIncidentDetail(detail) : null;
   }
 
+  @SensitiveDataAccess({
+    action: 'privacy.medical_data_read',
+    category: 'incident',
+    scope: 'self',
+    target: { param: 'incidentId', type: 'INCIDENT' },
+  })
   @Get('safety/incidents/:incidentId')
   @ApiOperation({ summary: 'One of my incidents with its full story' })
   @ApiEnvelopeResponse(IncidentDetailResponse)
@@ -141,6 +169,12 @@ export class SafetyController {
     );
   }
 
+  @SensitiveDataAccess({
+    action: 'privacy.medical_data_written',
+    category: 'incident',
+    scope: 'self',
+    target: { param: 'incidentId', type: 'INCIDENT' },
+  })
   @Post('safety/incidents/:incidentId/acknowledge')
   @HttpCode(HttpStatus.OK)
   @RateLimit(RateLimitPolicies.SAFETY_ACTION)
@@ -164,6 +198,11 @@ export class SafetyController {
     );
   }
 
+  @SensitiveDataAccess({
+    action: 'privacy.medical_data_written',
+    category: 'medical_event',
+    scope: 'self',
+  })
   @Post('safety/sos')
   @RateLimit(RateLimitPolicies.SAFETY_ACTION)
   @ApiOperation({
@@ -188,6 +227,11 @@ export class SafetyController {
     );
   }
 
+  @SensitiveDataAccess({
+    action: 'privacy.medical_data_read',
+    category: 'incident',
+    scope: 'family',
+  })
   @Get('families/mine/incidents')
   @ApiOperation({
     summary:

@@ -119,7 +119,10 @@ describe('AuthService.login', () => {
       generateToken: jest.fn().mockReturnValue('raw-mfa-token'),
       hashToken: jest.fn((raw: string) => `hash(${raw})`),
     };
-    const unitOfWork: UnitOfWork = { run: (work) => work() };
+    const unitOfWork: UnitOfWork = {
+      run: (work) => work(),
+      afterCommit: (callback) => callback(),
+    };
     const accessTokens = {
       issue: jest.fn().mockReturnValue({ token: 'jwt', expiresAt: NOW }),
     };

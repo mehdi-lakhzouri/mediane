@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Post,
 } from '@nestjs/common';
+import { SensitiveDataAccess } from '../../../infrastructure/security-events/sensitive-data-access';
 import { ApiTags } from '@nestjs/swagger';
 import {
   ApiEnvelopeResponse,
@@ -56,6 +57,11 @@ export class AiGatewayController {
     return this.gateway.heartbeat(device.id, dto);
   }
 
+  @SensitiveDataAccess({
+    action: 'privacy.medical_data_written',
+    category: 'medical_event',
+    scope: 'device',
+  })
   @Post('events')
   @HttpCode(HttpStatus.OK)
   @ApiEnvelopeResponse(AiEventReceiptResponse)

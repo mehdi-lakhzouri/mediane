@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { allConfigs, validateEnv } from '../config';
 import { MetricsModule } from '../infrastructure/observability/metrics.module';
 import { PrismaModule } from '../infrastructure/prisma/prisma.module';
+import { SecurityEventsModule } from '../infrastructure/security-events/security-events.module';
 import { DevicesModule } from '../modules/devices/devices.module';
 import { UsersModule } from '../modules/users/users.module';
 import { CreateAdminCommand } from './commands/create-admin.command';
@@ -22,6 +23,8 @@ import { SimulateDeviceCommand } from './commands/simulate-device.command';
     PrismaModule,
     // Services record metrics; the CLI keeps them in memory only (no listener).
     MetricsModule,
+    // Admin bootstrap is a security event too (same file, O_APPEND).
+    SecurityEventsModule,
     UsersModule,
     DevicesModule,
   ],

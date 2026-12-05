@@ -14,6 +14,12 @@ import { ThrottlerException } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { appConfig, type AppConfig } from '../../../config';
 import { AppMetrics } from '../../../infrastructure/observability/app-metrics';
+import {
+  markSecurityEventReported,
+  requestSecurityEvent,
+} from '../../../infrastructure/security-events/request-security-event';
+import type { RequestSecurityAction } from '../../../infrastructure/security-events/security-event';
+import { SecurityLogger } from '../../../infrastructure/security-events/security-logger';
 import { Public } from '../../auth/presentation/decorators/auth.decorators';
 import { SkipCsrf } from '../../security/presentation/skip-csrf.decorator';
 import { DeviceAuthenticator } from '../application/device-authenticator';
@@ -56,6 +62,7 @@ export class DeviceAuthGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly metrics: AppMetrics,
     @Inject(appConfig.KEY) private readonly app: AppConfig,
+    private readonly securityLogger: SecurityLogger,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -64,11 +71,16 @@ export class DeviceAuthGuard implements CanActivate {
     const res = http.getResponse<Response>();
     if (this.app.isProduction && !req.secure) {
       this.metrics.deviceAuthFailures.inc({ reason: 'insecure_transport' });
+      this.report(req, 'iot.insecure_transport', { status: 403 });
       throw new DeviceTransportError();
     }
 
     const ip = req.ip ?? 'unknown';
-    tooMany(res, this.limiter.lockedOutFor(ip));
+    const lockedOutFor = this.limiter.lockedOutFor(ip);
+    if (lockedOutFor) {
+      this.report(req, 'iot.address_locked_out', { status: 429 });
+      tooMany(res, lockedOutFor);
+    }
 
     const credential =
       this.reflector.getAllAndOverride<DeviceCredential | undefined>(
@@ -88,11 +100,39 @@ export class DeviceAuthGuard implements CanActivate {
     } catch (error) {
       if (error instanceof DeviceAuthenticationError) {
         this.limiter.recordFailure(ip);
+        this.report(
+          req,
+          error.reason === 'nonce_replayed'
+            ? 'iot.replay_detected'
+            : 'iot.auth_failed',
+          {
+            status: 401,
+            reason: error.reason,
+            device: { id: error.deviceId, credential },
+          },
+        );
       }
       throw error;
     }
-    tooMany(res, this.limiter.consume(req.device.id, credential));
+    const retryAfter = this.limiter.consume(req.device.id, credential);
+    if (retryAfter) {
+      this.report(req, 'iot.quota_exceeded', {
+        status: 429,
+        device: { id: req.device.id, credential },
+      });
+      tooMany(res, retryAfter);
+    }
     return true;
+  }
+
+  /** Written here, with the device context; the exception filter skips it. */
+  private report(
+    req: DeviceRequest,
+    action: RequestSecurityAction,
+    extra: Parameters<typeof requestSecurityEvent>[2],
+  ): void {
+    markSecurityEventReported(req);
+    this.securityLogger.emit(requestSecurityEvent(req, action, extra));
   }
 }
 

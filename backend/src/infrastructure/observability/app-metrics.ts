@@ -50,6 +50,11 @@ export class AppMetrics {
   readonly deviceAuthFailures: Counter<'reason'>;
   readonly accessDenied: Counter<'code'>;
 
+  // Security event log (SIEM)
+  readonly securityEventsWritten: Counter<'category' | 'outcome'>;
+  readonly securityEventsDropped: Counter<'reason'>;
+  readonly securityLogEnabled: Gauge;
+
   // Medical events and incidents
   readonly medicalEventsReceived: Counter<'type' | 'source' | 'mode'>;
   readonly medicalEventsDuplicate: Counter<'source'>;
@@ -116,6 +121,24 @@ export class AppMetrics {
       name: 'mediane_access_denied_total',
       help: 'Requests refused with 403, by error code.',
       labelNames: ['code'],
+      registers,
+    });
+
+    this.securityEventsWritten = new Counter({
+      name: 'mediane_security_events_written_total',
+      help: 'Security events appended to the SIEM log, by category.',
+      labelNames: ['category', 'outcome'],
+      registers,
+    });
+    this.securityLogEnabled = new Gauge({
+      name: 'mediane_security_log_enabled',
+      help: '1 when SECURITY_LOG_FILE is set and security events are written.',
+      registers,
+    });
+    this.securityEventsDropped = new Counter({
+      name: 'mediane_security_events_dropped_total',
+      help: 'Security events that could not be written (alert on any increase).',
+      labelNames: ['reason'],
       registers,
     });
 

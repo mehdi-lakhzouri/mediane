@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { UnitOfWork } from '../../../common/application/unit-of-work';
 import { AppMetrics } from '../../../infrastructure/observability/app-metrics';
+import { SecurityLogger } from '../../../infrastructure/security-events/security-logger';
 import { AuditAction } from '../domain/audit-action';
 import type { AuditEntry } from '../domain/audit-entry';
 import {
@@ -9,20 +11,34 @@ import {
   AuditStatsRecord,
 } from '../domain/audit-log.repository';
 import { sanitizeAuditMetadata } from '../domain/sanitize-metadata';
+import { auditSecurityEvent } from './audit-security-event';
 
 /**
  * Entry point used by business services. Called inside a UnitOfWork, the audit
  * row is written in the same transaction as the business change (both or neither).
  * A failure to audit fails the operation: security-relevant actions must be traceable.
+ *
+ * Each entry is also mirrored to the SIEM security log:
+ * - a success only once the transaction has committed, so a rolled-back
+ *   change is never reported;
+ * - a failure (wrong password, bad MFA code, token reuse…) at once, before
+ *   the audit row: the attempt happened whatever becomes of the transaction
+ *   or of the database, and the SIEM must see it.
  */
 @Injectable()
 export class AuditService {
   constructor(
     private readonly repository: AuditLogRepository,
     private readonly metrics: AppMetrics,
+    private readonly unitOfWork: UnitOfWork,
+    private readonly securityLogger: SecurityLogger,
   ) {}
 
   async record(entry: AuditEntry): Promise<void> {
+    const event = this.securityLogger.enabled
+      ? auditSecurityEvent(entry)
+      : null;
+    if (event?.outcome === 'failure') this.securityLogger.emit(event);
     await this.repository.append({
       action: entry.action,
       outcome: entry.outcome ?? 'SUCCESS',
@@ -36,6 +52,9 @@ export class AuditService {
       metadata: sanitizeAuditMetadata(entry.metadata),
     });
     this.countSecurityEvent(entry);
+    if (event?.outcome === 'success') {
+      this.unitOfWork.afterCommit(() => this.securityLogger.emit(event));
+    }
   }
 
   /**

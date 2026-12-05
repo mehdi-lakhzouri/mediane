@@ -10,6 +10,8 @@ export const observabilityConfig = registerAs('observability', () => {
     metricsPort: env.METRICS_PORT,
     // Production logs go to stdout only; the container runtime collects them.
     logFile: env.NODE_ENV === NodeEnv.Development ? env.LOG_FILE : undefined,
+    // SIEM security event log; collection stays off until it is set.
+    securityLogFile: env.SECURITY_LOG_FILE,
   };
 });
 

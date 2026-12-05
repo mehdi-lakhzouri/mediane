@@ -8,6 +8,7 @@ import {
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
+import { SensitiveDataAccess } from '../../../infrastructure/security-events/sensitive-data-access';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { ClientContext } from '../../../common/application/client-context';
@@ -50,6 +51,11 @@ import {
 export class ProfileController {
   constructor(private readonly profiles: ProfilesService) {}
 
+  @SensitiveDataAccess({
+    action: 'privacy.medical_data_read',
+    category: 'personal_profile',
+    scope: 'self',
+  })
   @Get()
   @ApiOperation({ summary: 'Get my profile (empty fields until completed)' })
   @ApiEnvelopeResponse(ProfileResponse)
@@ -57,6 +63,11 @@ export class ProfileController {
     return this.profiles.getOwnProfile(principal.userId);
   }
 
+  @SensitiveDataAccess({
+    action: 'privacy.medical_data_written',
+    category: 'personal_profile',
+    scope: 'self',
+  })
   @Put()
   @RateLimit(RateLimitPolicies.PROFILE_UPDATE)
   @ApiOperation({

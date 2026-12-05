@@ -1,4 +1,5 @@
 import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import { SensitiveDataAccess } from '../../../infrastructure/security-events/sensitive-data-access';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   ApiEnvelopeResponse,
@@ -45,6 +46,11 @@ export class DeviceSafetyController {
     private readonly response: IncidentResponseService,
   ) {}
 
+  @SensitiveDataAccess({
+    action: 'privacy.medical_data_written',
+    category: 'medical_event',
+    scope: 'device',
+  })
   @Post('events')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -76,6 +82,11 @@ export class DeviceSafetyController {
     };
   }
 
+  @SensitiveDataAccess({
+    action: 'privacy.medical_data_written',
+    category: 'incident',
+    scope: 'device',
+  })
   @Post('acknowledge')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({

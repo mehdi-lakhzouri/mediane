@@ -8,6 +8,11 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AppMetrics } from '../../../infrastructure/observability/app-metrics';
+import {
+  isSecurityEventReported,
+  requestSecurityEvent,
+} from '../../../infrastructure/security-events/request-security-event';
+import { SecurityLogger } from '../../../infrastructure/security-events/security-logger';
 import { AppError } from '../../errors';
 import { getRequestId } from '../request-context';
 import type { ApiEnvelope, ApiErrorBody } from '../response/api-response';
@@ -16,6 +21,9 @@ import {
   HTTP_STATUS_BY_ERROR_KIND,
   INTERNAL_ERROR,
 } from './error-http-mapping';
+
+/** CsrfValidationError's public code (security module). */
+const CSRF_ERROR_CODE = 'CSRF_VALIDATION_FAILED';
 
 /** Errors produced by Express middlewares (body-parser...) that are safe to expose. */
 interface ExposableHttpError {
@@ -46,7 +54,10 @@ function isExposableHttpError(error: unknown): error is ExposableHttpError {
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger(AllExceptionsFilter.name);
 
-  constructor(private readonly metrics: AppMetrics) {}
+  constructor(
+    private readonly metrics: AppMetrics,
+    private readonly securityLogger: SecurityLogger,
+  ) {}
 
   catch(exception: unknown, host: ArgumentsHost): void {
     if (host.getType() !== 'http') throw exception;
@@ -61,6 +72,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       // Role, account state, CSRF or ownership refusals, by public error code.
       this.metrics.accessDenied.inc({ code: error.code });
     }
+    this.reportSecurityEvent(req, status, error.code);
     if (status >= 500) {
       this.logger.error(
         { err: exception, requestId },
@@ -76,6 +88,24 @@ export class AllExceptionsFilter implements ExceptionFilter {
       error,
     };
     res.status(status).json(envelope);
+  }
+
+  /**
+   * 403 and 429 for the SIEM, unless a guard already wrote a richer event
+   * for this request (device guard). Only the public error code is kept.
+   */
+  private reportSecurityEvent(req: Request, status: number, code: string) {
+    if (status !== 403 && status !== 429) return;
+    if (!this.securityLogger.enabled || isSecurityEventReported(req)) return;
+    const action =
+      status === 429
+        ? 'http.rate_limited'
+        : code === CSRF_ERROR_CODE
+          ? 'http.csrf_rejected'
+          : 'http.access_denied';
+    this.securityLogger.emit(
+      requestSecurityEvent(req, action, { status, reason: code }),
+    );
   }
 
   private toErrorResponse(exception: unknown): {

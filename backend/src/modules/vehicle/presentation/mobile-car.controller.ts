@@ -1,4 +1,5 @@
 import { Controller, Get, HttpStatus } from '@nestjs/common';
+import { SensitiveDataAccess } from '../../../infrastructure/security-events/sensitive-data-access';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   ApiEnvelopeResponse,
@@ -19,6 +20,11 @@ import { DriverCarResponse } from './dto/car.dto';
 export class MobileCarController {
   constructor(private readonly cars: CarService) {}
 
+  @SensitiveDataAccess({
+    action: 'privacy.medical_data_read',
+    category: 'vehicle_status',
+    scope: 'self',
+  })
   @Get('car')
   @Roles(Role.DRIVER)
   @ApiMobileAuth()
