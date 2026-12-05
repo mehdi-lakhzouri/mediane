@@ -9,4 +9,8 @@ export class PrismaUnitOfWork implements UnitOfWork {
   run<T>(work: () => Promise<T>): Promise<T> {
     return this.host.runInTransaction(work);
   }
+
+  afterCommit(callback: () => void): void {
+    this.host.afterCommit(callback);
+  }
 }

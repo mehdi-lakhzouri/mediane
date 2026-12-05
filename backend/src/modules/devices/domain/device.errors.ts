@@ -76,7 +76,15 @@ export class DevicePairingTargetError extends AppError {
 export class DeviceAuthenticationError extends AppError {
   readonly kind = ErrorKind.UNAUTHENTICATED;
 
-  constructor() {
+  /**
+   * @param reason internal cause (`invalid_signature`, `nonce_replayed`…),
+   *   for metrics and the security log only: never sent to the caller.
+   * @param deviceId the unit the request named, once it is known.
+   */
+  constructor(
+    readonly reason: string = 'unspecified',
+    readonly deviceId?: string,
+  ) {
     super('DEVICE_AUTH_FAILED', 'Device authentication failed.');
   }
 }

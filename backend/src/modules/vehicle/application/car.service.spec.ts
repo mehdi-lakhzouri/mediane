@@ -148,7 +148,10 @@ describe('CarService', () => {
   beforeEach(() => {
     cars = new MemoryCars();
     notify = jest.fn(() => Promise.resolve(1));
-    const uow: UnitOfWork = { run: <T>(work: () => Promise<T>) => work() };
+    const uow: UnitOfWork = {
+      run: <T>(work: () => Promise<T>) => work(),
+      afterCommit: (callback) => callback(),
+    };
     audit = { record: jest.fn(() => Promise.resolve()) };
     service = new CarService(
       cars,

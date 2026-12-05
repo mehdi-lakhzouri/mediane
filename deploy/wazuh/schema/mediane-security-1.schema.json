@@ -1,0 +1,304 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mediane.local/schemas/mediane.security-1.json",
+  "title": "Mediane security event (mediane.security/1)",
+  "description": "One JSON object per line in /var/log/mediane/api/security.jsonl. Generated from backend/src/infrastructure/security-events: do not edit.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "@timestamp",
+    "service",
+    "event"
+  ],
+  "properties": {
+    "schema": {
+      "const": "mediane.security/1"
+    },
+    "@timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "service": {
+      "const": "mediane-api"
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "action",
+        "category",
+        "outcome",
+        "severity"
+      ],
+      "properties": {
+        "action": {
+          "enum": [
+            "access.invitation_accepted",
+            "access.invitation_resent",
+            "access.invitation_revoked",
+            "access.invitation_sent",
+            "account.profile_avatar_removed",
+            "account.profile_avatar_updated",
+            "account.profile_completed",
+            "account.profile_updated",
+            "account.user_created",
+            "account.user_hard_deleted",
+            "account.user_reactivated",
+            "account.user_restored",
+            "account.user_soft_deleted",
+            "account.user_suspended",
+            "account.user_updated",
+            "device.device_connected",
+            "device.device_deleted",
+            "device.device_paired",
+            "device.device_registered",
+            "device.device_revoked",
+            "device.device_secret_rotated",
+            "device.device_unpaired",
+            "family.family_created",
+            "family.family_dissolved",
+            "family.family_invite_rotated",
+            "family.family_join_approved",
+            "family.family_join_cancelled",
+            "family.family_join_rejected",
+            "family.family_join_requested",
+            "family.family_member_added",
+            "family.family_member_left",
+            "family.family_member_removed",
+            "family.family_ownership_transferred",
+            "family.family_renamed",
+            "family.family_sharing_updated",
+            "http.access_denied",
+            "http.csrf_rejected",
+            "http.rate_limited",
+            "iot.address_locked_out",
+            "iot.auth_failed",
+            "iot.insecure_transport",
+            "iot.quota_exceeded",
+            "iot.replay_detected",
+            "privacy.medical_data_deleted",
+            "privacy.medical_data_exported",
+            "privacy.medical_data_purged",
+            "privacy.medical_data_read",
+            "privacy.medical_data_written",
+            "safety.announcement_sent",
+            "safety.car_command_delivered",
+            "safety.car_command_queued",
+            "safety.car_pull_over_reported",
+            "safety.incident_acknowledged",
+            "safety.incident_escalated",
+            "safety.incident_opened",
+            "safety.incident_resolved",
+            "safety.sos_triggered",
+            "security.all_sessions_revoked",
+            "security.login_failed",
+            "security.login_succeeded",
+            "security.mfa_authenticator_replaced",
+            "security.mfa_challenge_issued",
+            "security.mfa_disabled",
+            "security.mfa_enabled",
+            "security.mfa_recovery_code_used",
+            "security.mfa_recovery_codes_regenerated",
+            "security.mfa_reset_by_admin",
+            "security.mfa_verification_failed",
+            "security.password_changed",
+            "security.password_reset_completed",
+            "security.password_reset_requested",
+            "security.refresh_token_reuse_detected",
+            "security.session_revoked",
+            "system.admin_bootstrapped"
+          ],
+          "description": "Unknown or malformed actions are written as unknown.invalid_action."
+        },
+        "category": {
+          "enum": [
+            "access",
+            "account",
+            "device",
+            "family",
+            "iot",
+            "privacy",
+            "rate_limit",
+            "safety",
+            "security",
+            "system"
+          ]
+        },
+        "outcome": {
+          "enum": [
+            "success",
+            "failure"
+          ]
+        },
+        "severity": {
+          "enum": [
+            "info",
+            "low",
+            "medium",
+            "high",
+            "critical"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "description": "See catalog.json \"reasons\"."
+        }
+      }
+    },
+    "request_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]{1,64}$"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ip"
+      ],
+      "properties": {
+        "ip": {
+          "type": "string",
+          "anyOf": [
+            {
+              "format": "ipv4"
+            },
+            {
+              "format": "ipv6"
+            }
+          ]
+        }
+      }
+    },
+    "actor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "USER",
+            "DEVICE",
+            "SYSTEM",
+            "CLI",
+            "ANONYMOUS"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        }
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "id"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "USER",
+            "INVITATION",
+            "SESSION",
+            "FAMILY",
+            "DEVICE",
+            "INCIDENT",
+            "MEDICAL_EVENT"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        }
+      }
+    },
+    "device": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "credential": {
+          "enum": [
+            "UNIT",
+            "CAR"
+          ]
+        }
+      }
+    },
+    "http": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "method": {
+          "enum": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+          ]
+        },
+        "route": {
+          "type": "string",
+          "pattern": "^/[A-Za-z0-9/:_.-]{0,199}$",
+          "description": "Express route template, never a concrete URL."
+        },
+        "status": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 599
+        }
+      }
+    },
+    "channel": {
+      "enum": [
+        "web",
+        "mobile"
+      ]
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "category": {
+          "enum": [
+            "medical_event",
+            "incident",
+            "location",
+            "personal_profile",
+            "user_record",
+            "vehicle_status"
+          ]
+        },
+        "scope": {
+          "enum": [
+            "self",
+            "family",
+            "admin",
+            "device",
+            "system"
+          ]
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        }
+      }
+    }
+  }
+}

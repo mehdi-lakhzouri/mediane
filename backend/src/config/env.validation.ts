@@ -442,6 +442,20 @@ export class EnvironmentVariables {
   @IsOptional()
   @IsString()
   LOG_FILE?: string;
+
+  /**
+   * Absolute path of the SIEM security event log (JSON lines, schema
+   * mediane.security/1), read by the Wazuh agent. Unset: no security event
+   * is written. Rotate it with copy-free rename + SIGHUP (or just rename:
+   * the writer notices the new inode and reopens).
+   */
+  @Transform(blankToUndefined)
+  @IsOptional()
+  @IsString()
+  @Matches(/^(?:\/|[A-Za-z]:[\\/])/, {
+    message: 'SECURITY_LOG_FILE must be an absolute path',
+  })
+  SECURITY_LOG_FILE?: string;
 }
 
 function crossFieldErrors(env: EnvironmentVariables): string[] {

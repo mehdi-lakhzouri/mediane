@@ -105,7 +105,7 @@ export class DeviceAuthenticator {
     } catch {
       // Key rotation mistake or tampering: never leak which.
       this.logger.error(`Device secret could not be decrypted (${device.id})`);
-      throw this.failure('secret_unreadable');
+      throw this.failure('secret_unreadable', device.id);
     }
 
     const valid = isValidSignature(
@@ -119,14 +119,14 @@ export class DeviceAuthenticator {
       },
       signature,
     );
-    if (!valid) throw this.failure('invalid_signature');
+    if (!valid) throw this.failure('invalid_signature', device.id);
 
     const expiresAt = new Date(
       now.getTime() + this.config.signatureWindowSeconds * 2 * 1000,
     );
     if (!(await this.devices.consumeNonce(device.id, nonce, expiresAt))) {
       // A valid signature seen before: the request was captured and replayed.
-      throw this.failure('nonce_replayed');
+      throw this.failure('nonce_replayed', device.id);
     }
 
     return {
@@ -140,8 +140,11 @@ export class DeviceAuthenticator {
     };
   }
 
-  private failure(reason: DeviceAuthFailureReason): DeviceAuthenticationError {
+  private failure(
+    reason: DeviceAuthFailureReason,
+    deviceId?: string,
+  ): DeviceAuthenticationError {
     this.metrics.deviceAuthFailures.inc({ reason });
-    return new DeviceAuthenticationError();
+    return new DeviceAuthenticationError(reason, deviceId);
   }
 }

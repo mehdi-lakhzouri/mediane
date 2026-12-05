@@ -1,0 +1,79 @@
+# promtool test rules tests/siem.test.yml  (from observability/prometheus)
+rule_files:
+  - ../rules/siem.yml
+evaluation_interval: 1m
+tests:
+  - name: a dropped security event pages at once
+    interval: 1m
+    input_series:
+      - series: 'mediane_security_events_dropped_total{reason="write_failed"}'
+        values: '0 0 0 1 1 1'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: SecurityEventsDropped
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: SecurityEventsDropped
+        exp_alerts:
+          - exp_labels: { severity: critical, reason: write_failed }
+            exp_annotations:
+              summary: "1 security events could not be written (write_failed)"
+              description: >-
+                The API could not append to /var/log/mediane/api/security.jsonl
+                (disk full, permissions, missing directory) or refused an invalid
+                event. Those events are lost for Wazuh. Check `df -h /var/log`,
+                the file owner (65532) and the API logs ("Security event dropped").
+
+  - name: an enabled log that stays silent under traffic warns
+    interval: 1m
+    input_series:
+      - series: 'mediane_security_log_enabled'
+        values: '1x600'
+      - series: 'mediane_security_events_written_total{category="security",outcome="success"}'
+        values: '5x600'
+      - series: 'mediane_http_requests_total{route="/api/v1/safety/events",method="GET",status="200",channel="mobile"}'
+        values: '0+5x600'
+    alert_rule_test:
+      - eval_time: 8h
+        alertname: SecurityLogSilent
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "The security log is enabled but wrote nothing in 6 hours"
+              description: >-
+                Traffic reached the API, but no sign-in, access or privacy event
+                was written. The logger may be stuck on a deleted file or the
+                instrumentation was lost in a release.
+
+  - name: an enabled log that never wrote a line warns too
+    interval: 1m
+    input_series:
+      - series: 'mediane_security_log_enabled'
+        values: '1x600'
+      - series: 'mediane_http_requests_total{route="/api/v1/safety/events",method="GET",status="200",channel="mobile"}'
+        values: '0+5x600'
+    alert_rule_test:
+      - eval_time: 8h
+        alertname: SecurityLogSilent
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "The security log is enabled but wrote nothing in 6 hours"
+              description: >-
+                Traffic reached the API, but no sign-in, access or privacy event
+                was written. The logger may be stuck on a deleted file or the
+                instrumentation was lost in a release.
+
+  - name: a writing log does not warn
+    interval: 1m
+    input_series:
+      - series: 'mediane_security_log_enabled'
+        values: '1x600'
+      - series: 'mediane_security_events_written_total{category="privacy",outcome="success"}'
+        values: '0+1x600'
+      - series: 'mediane_http_requests_total{route="/api/v1/safety/events",method="GET",status="200",channel="mobile"}'
+        values: '0+5x600'
+    alert_rule_test:
+      - eval_time: 8h
+        alertname: SecurityLogSilent
+        exp_alerts: []

@@ -6,6 +6,7 @@ import {
   ParseUUIDPipe,
   Query,
 } from '@nestjs/common';
+import { SensitiveDataAccess } from '../../../infrastructure/security-events/sensitive-data-access';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ApiResult } from '../../../common/http/response/api-response';
 import {
@@ -35,6 +36,11 @@ import {
 @Controller('admin/incidents')
 export class AdminIncidentsController {
   constructor(private readonly incidents: AdminIncidentQueryService) {}
+  @SensitiveDataAccess({
+    action: 'privacy.medical_data_read',
+    category: 'incident',
+    scope: 'admin',
+  })
   @Get()
   @ApiOperation({
     summary: 'Search operational incidents without medical evidence',
@@ -53,6 +59,12 @@ export class AdminIncidentsController {
   stats() {
     return this.incidents.stats();
   }
+  @SensitiveDataAccess({
+    action: 'privacy.medical_data_read',
+    category: 'incident',
+    scope: 'admin',
+    target: { param: 'incidentId', type: 'INCIDENT' },
+  })
   @Get(':incidentId')
   @ApiEnvelopeResponse(AdminIncidentDetailResponse)
   @ApiErrorResponses(HttpStatus.NOT_FOUND)

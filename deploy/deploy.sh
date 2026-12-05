@@ -6,6 +6,8 @@
 #   DATABASE_MODE=external      Supabase (or any PostgreSQL reachable by URL)
 #   DATABASE_MODE=container     the bundled PostgreSQL container (default)
 #   OBSERVABILITY_ENABLED=true  the monitoring stack (compose.observability.yaml)
+#   SIEM_ENABLED=true           security and access logs on the host for Wazuh
+#                               (compose.siem.yaml; sudo deploy/siem/prepare-host.sh first)
 set -Eeuo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
@@ -34,6 +36,19 @@ OBSERVABILITY=false
 if [ "$(env_value OBSERVABILITY_ENABLED)" = "true" ]; then
   OBSERVABILITY=true
   COMPOSE+=(-f "$ROOT/compose.observability.yaml")
+fi
+
+SIEM=false
+if [ "$(env_value SIEM_ENABLED)" = "true" ]; then
+  SIEM=true
+  COMPOSE+=(-f "$ROOT/compose.siem.yaml")
+  # The API (uid 65532) can only append to a file that already exists, and
+  # Compose must not create these directories as root with the wrong mode.
+  # The deploying user cannot look inside them (0750): prepare-host.sh
+  # leaves a readable marker once everything is in place.
+  for path in /var/log/mediane/api /var/log/mediane/caddy /var/log/mediane/.siem-prepared; do
+    [ -e "$path" ] || { echo "$path is missing: run sudo deploy/siem/prepare-host.sh." >&2; exit 2; }
+  done
 fi
 
 # Next.js runs on Vercel: Prometheus probes it, and the public API URL, from outside.
@@ -136,6 +151,9 @@ if [ "$OBSERVABILITY" = true ]; then
     prometheus alertmanager loki alloy blackbox-exporter
 fi
 "${COMPOSE[@]}" ps
+if [ "$SIEM" = true ]; then
+  printf '%s\n' 'SIEM logs: /var/log/mediane/api/security.jsonl and /var/log/mediane/caddy/access.jsonl (docs/SIEM_DEPLOYMENT.md).'
+fi
 printf '%s\n' 'Backend started. Verify HTTPS health and the Vercel sign-in before considering the deployment complete.'
 if [ "$OBSERVABILITY" = true ]; then
   printf '%s\n' 'Observability started. Grafana: ssh -N -L 3101:127.0.0.1:3101 <user>@<vps>, then http://127.0.0.1:3101'

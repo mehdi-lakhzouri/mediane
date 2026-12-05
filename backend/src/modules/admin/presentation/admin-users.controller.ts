@@ -11,6 +11,7 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
+import { SensitiveDataAccess } from '../../../infrastructure/security-events/sensitive-data-access';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { ClientContext } from '../../../common/application/client-context';
 import { ClientInfo } from '../../../common/http/decorators/client-context.decorator';
@@ -73,6 +74,11 @@ export class AdminUsersController {
     return this.admin.createUser(dto, toActor(principal, client));
   }
 
+  @SensitiveDataAccess({
+    action: 'privacy.medical_data_read',
+    category: 'user_record',
+    scope: 'admin',
+  })
   @Get()
   @ApiOperation({
     summary: 'List users (soft-deleted excluded unless requested)',
@@ -89,6 +95,12 @@ export class AdminUsersController {
     });
   }
 
+  @SensitiveDataAccess({
+    action: 'privacy.medical_data_read',
+    category: 'user_record',
+    scope: 'admin',
+    target: { param: 'userId', type: 'USER' },
+  })
   @Get(':userId')
   @ApiOperation({ summary: 'Get a user with its derived account state' })
   @ApiEnvelopeResponse(AdminUserResponse)

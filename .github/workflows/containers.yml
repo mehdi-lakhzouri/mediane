@@ -6,7 +6,8 @@ name: Containers
 # repository identity to public transparency logs, so they stay off while the
 # repository is private and switch on by themselves once it is public.
 #
-# Verify a published image:
+# Verify a published image (cosign 3 or later: the signature is stored as an
+# OCI referrer, and cosign 2 reports "no signatures found"):
 #   cosign verify ghcr.io/mehdi-lakhzouri/cabinguard-backend@sha256:<digest> \
 #     --certificate-identity-regexp '^https://github.com/mehdi-lakhzouri/mediane/' \
 #     --certificate-oidc-issuer https://token.actions.githubusercontent.com

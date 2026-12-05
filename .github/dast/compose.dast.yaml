@@ -12,6 +12,9 @@ name: cabinguard-dast
 
 x-api-env: &api-env
   NODE_ENV: production
+  # Required in production (one proxy hop: Caddy). ZAP calls the API
+  # directly here, so client-IP attribution is not what this scan tests.
+  TRUST_PROXY: "1"
   PORT: "4000"
   LOG_LEVEL: warn
   DATABASE_URL: postgresql://dast:dast@postgres:5432/cabinguard

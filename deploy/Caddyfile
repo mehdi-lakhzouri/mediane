@@ -9,9 +9,21 @@
 	}
 }
 
+# Request URIs as logged: no query string (signed file URLs carry their
+# signature there, admin searches an e-mail) and no secret path segment
+# (family invite codes, storage object names). Shared by both access logs.
+(sanitized-uri) {
+	request>uri multi_regexp {
+		regexp "\?.*$" ""
+		regexp "^(/api/v1/families/invites/)[^/]+" "${1}:code"
+		regexp "^(/api/v1/files/)[^/]+/[^/]+" "${1}:folder/:name"
+	}
+}
+
 (common) {
 	encode zstd gzip
 	header -Server
+	# stdout: Docker `local` driver → Alloy → Loki (observability).
 	log {
 		output stdout
 		# Caddy already hides Authorization and Cookie. Device signatures and
@@ -21,9 +33,13 @@
 			fields {
 				request>headers>X-Device-Signature delete
 				request>headers>X-Device-Nonce delete
+				import sanitized-uri
 			}
 		}
 	}
+	# Second, filtered copy for the SIEM (Wazuh), written to a file. Present
+	# only when compose.siem.yaml mounts it; no file matches otherwise.
+	import /etc/caddy/siem.d/*.caddy
 }
 
 {$API_DOMAIN} {
