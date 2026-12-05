@@ -1,0 +1,59 @@
+# SIEM security log (SECURITY_LOG_FILE → Wazuh) and the disk it lives on.
+# A dropped event is a hole in the audit evidence: it pages at once.
+groups:
+  - name: siem
+    rules:
+      - alert: SecurityEventsDropped
+        expr: sum by (reason) (increase(mediane_security_events_dropped_total[5m])) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $value | humanize }} security events could not be written ({{ $labels.reason }})"
+          description: >-
+            The API could not append to /var/log/mediane/api/security.jsonl
+            (disk full, permissions, missing directory) or refused an invalid
+            event. Those events are lost for Wazuh. Check `df -h /var/log`,
+            the file owner (65532) and the API logs ("Security event dropped").
+
+      - alert: SecurityLogSilent
+        expr: |
+          max(mediane_security_log_enabled) == 1
+          and on() sum(increase(mediane_security_events_written_total[6h])) == 0
+          and on() sum(increase(mediane_http_requests_total{route!="/api/v1/health"}[6h])) > 500
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The security log is enabled but wrote nothing in 6 hours"
+          description: >-
+            Traffic reached the API, but no sign-in, access or privacy event
+            was written. The logger may be stuck on a deleted file or the
+            instrumentation was lost in a release.
+
+      - alert: SecurityLogDisabled
+        expr: max(mediane_security_log_enabled) == 0
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "The SIEM security log is disabled (SECURITY_LOG_FILE unset)"
+          description: "Wazuh receives no application security events. Expected only before the SIEM rollout."
+
+  - name: siem-disk
+    rules:
+      # The security and access logs share the root filesystem with Docker
+      # and PostgreSQL. HostDiskAlmostFull/HostDiskCritical (infrastructure.yml)
+      # cover the static thresholds; this one warns before they are reached.
+      - alert: HostDiskWillFillIn24h
+        expr: |
+          predict_linear(node_filesystem_avail_bytes{mountpoint="/", fstype!~"tmpfs|overlay|squashfs|ramfs"}[6h], 24 * 3600) < 0
+          and on(instance, mountpoint)
+          (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) < 0.40
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The root filesystem will be full within 24 hours at the current rate"
+          description: >-
+            Look for a runaway log first: du -sh /var/log/mediane/* /var/lib/docker/containers.
+            Log rotation caps the SIEM logs at about 100 MB (docs/SIEM_DEPLOYMENT.md).

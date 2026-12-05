@@ -1,0 +1,1387 @@
+{
+  "schema": "mediane.security/1",
+  "generatedFrom": "backend/test/siem/siem-artifacts.ts",
+  "actions": [
+    {
+      "action": "access.invitation_accepted",
+      "category": "access",
+      "severity": "info",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: INVITATION_ACCEPTED."
+    },
+    {
+      "action": "access.invitation_resent",
+      "category": "access",
+      "severity": "info",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: INVITATION_RESENT."
+    },
+    {
+      "action": "access.invitation_revoked",
+      "category": "access",
+      "severity": "info",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: INVITATION_REVOKED."
+    },
+    {
+      "action": "access.invitation_sent",
+      "category": "access",
+      "severity": "info",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: INVITATION_SENT."
+    },
+    {
+      "action": "account.profile_avatar_removed",
+      "category": "account",
+      "severity": "info",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: PROFILE_AVATAR_REMOVED."
+    },
+    {
+      "action": "account.profile_avatar_updated",
+      "category": "account",
+      "severity": "info",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: PROFILE_AVATAR_UPDATED."
+    },
+    {
+      "action": "account.profile_completed",
+      "category": "account",
+      "severity": "info",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: PROFILE_COMPLETED."
+    },
+    {
+      "action": "account.profile_updated",
+      "category": "account",
+      "severity": "info",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: PROFILE_UPDATED."
+    },
+    {
+      "action": "account.user_created",
+      "category": "account",
+      "severity": "info",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: USER_CREATED."
+    },
+    {
+      "action": "account.user_hard_deleted",
+      "category": "account",
+      "severity": "medium",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: USER_HARD_DELETED."
+    },
+    {
+      "action": "account.user_reactivated",
+      "category": "account",
+      "severity": "low",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: USER_REACTIVATED."
+    },
+    {
+      "action": "account.user_restored",
+      "category": "account",
+      "severity": "low",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: USER_RESTORED."
+    },
+    {
+      "action": "account.user_soft_deleted",
+      "category": "account",
+      "severity": "low",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: USER_SOFT_DELETED."
+    },
+    {
+      "action": "account.user_suspended",
+      "category": "account",
+      "severity": "low",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: USER_SUSPENDED."
+    },
+    {
+      "action": "account.user_updated",
+      "category": "account",
+      "severity": "info",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: USER_UPDATED."
+    },
+    {
+      "action": "device.device_connected",
+      "category": "device",
+      "severity": "info",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: DEVICE_CONNECTED."
+    },
+    {
+      "action": "device.device_deleted",
+      "category": "device",
+      "severity": "medium",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: DEVICE_DELETED."
+    },
+    {
+      "action": "device.device_paired",
+      "category": "device",
+      "severity": "low",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: DEVICE_PAIRED."
+    },
+    {
+      "action": "device.device_registered",
+      "category": "device",
+      "severity": "low",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: DEVICE_REGISTERED."
+    },
+    {
+      "action": "device.device_revoked",
+      "category": "device",
+      "severity": "medium",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: DEVICE_REVOKED."
+    },
+    {
+      "action": "device.device_secret_rotated",
+      "category": "device",
+      "severity": "medium",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: DEVICE_SECRET_ROTATED."
+    },
+    {
+      "action": "device.device_unpaired",
+      "category": "device",
+      "severity": "low",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: DEVICE_UNPAIRED."
+    },
+    {
+      "action": "family.family_created",
+      "category": "family",
+      "severity": "info",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: FAMILY_CREATED."
+    },
+    {
+      "action": "family.family_dissolved",
+      "category": "family",
+      "severity": "low",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: FAMILY_DISSOLVED."
+    },
+    {
+      "action": "family.family_invite_rotated",
+      "category": "family",
+      "severity": "info",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: FAMILY_INVITE_ROTATED."
+    },
+    {
+      "action": "family.family_join_approved",
+      "category": "family",
+      "severity": "info",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: FAMILY_JOIN_APPROVED."
+    },
+    {
+      "action": "family.family_join_cancelled",
+      "category": "family",
+      "severity": "info",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: FAMILY_JOIN_CANCELLED."
+    },
+    {
+      "action": "family.family_join_rejected",
+      "category": "family",
+      "severity": "info",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: FAMILY_JOIN_REJECTED."
+    },
+    {
+      "action": "family.family_join_requested",
+      "category": "family",
+      "severity": "info",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: FAMILY_JOIN_REQUESTED."
+    },
+    {
+      "action": "family.family_member_added",
+      "category": "family",
+      "severity": "low",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: FAMILY_MEMBER_ADDED."
+    },
+    {
+      "action": "family.family_member_left",
+      "category": "family",
+      "severity": "info",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: FAMILY_MEMBER_LEFT."
+    },
+    {
+      "action": "family.family_member_removed",
+      "category": "family",
+      "severity": "low",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: FAMILY_MEMBER_REMOVED."
+    },
+    {
+      "action": "family.family_ownership_transferred",
+      "category": "family",
+      "severity": "low",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: FAMILY_OWNERSHIP_TRANSFERRED."
+    },
+    {
+      "action": "family.family_renamed",
+      "category": "family",
+      "severity": "info",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: FAMILY_RENAMED."
+    },
+    {
+      "action": "family.family_sharing_updated",
+      "category": "family",
+      "severity": "low",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: FAMILY_SHARING_UPDATED."
+    },
+    {
+      "action": "http.access_denied",
+      "category": "access",
+      "severity": "low",
+      "source": "edge",
+      "outcomes": [
+        "failure"
+      ],
+      "description": "403: role, account state or ownership refusal by a guard or a service."
+    },
+    {
+      "action": "http.csrf_rejected",
+      "category": "access",
+      "severity": "medium",
+      "source": "edge",
+      "outcomes": [
+        "failure"
+      ],
+      "description": "403 from the CSRF guard: forged or replayed browser request."
+    },
+    {
+      "action": "http.rate_limited",
+      "category": "rate_limit",
+      "severity": "low",
+      "source": "edge",
+      "outcomes": [
+        "failure"
+      ],
+      "description": "Any other 429: sign-in, refresh, MFA or global limits."
+    },
+    {
+      "action": "iot.address_locked_out",
+      "category": "rate_limit",
+      "severity": "medium",
+      "source": "edge",
+      "outcomes": [
+        "failure"
+      ],
+      "description": "Address shut out after repeated bad device signatures (429)."
+    },
+    {
+      "action": "iot.auth_failed",
+      "category": "iot",
+      "severity": "medium",
+      "source": "edge",
+      "outcomes": [
+        "failure"
+      ],
+      "description": "Signed device request refused (bad signature, unknown or revoked unit, stale timestamp, malformed headers)."
+    },
+    {
+      "action": "iot.insecure_transport",
+      "category": "iot",
+      "severity": "medium",
+      "source": "edge",
+      "outcomes": [
+        "failure"
+      ],
+      "description": "Device request that reached the API over plain HTTP in production."
+    },
+    {
+      "action": "iot.quota_exceeded",
+      "category": "rate_limit",
+      "severity": "low",
+      "source": "edge",
+      "outcomes": [
+        "failure"
+      ],
+      "description": "Authenticated unit or car over its own request quota (429)."
+    },
+    {
+      "action": "iot.replay_detected",
+      "category": "iot",
+      "severity": "high",
+      "source": "edge",
+      "outcomes": [
+        "failure"
+      ],
+      "description": "A correctly signed device request presented a second time (captured and replayed)."
+    },
+    {
+      "action": "privacy.medical_data_deleted",
+      "category": "privacy",
+      "severity": "medium",
+      "source": "privacy",
+      "outcomes": [
+        "success",
+        "failure"
+      ],
+      "description": "Medical data deleted on request."
+    },
+    {
+      "action": "privacy.medical_data_exported",
+      "category": "privacy",
+      "severity": "medium",
+      "source": "privacy",
+      "outcomes": [
+        "success",
+        "failure"
+      ],
+      "description": "Bulk export of medical data. Reserved: no export endpoint exists yet."
+    },
+    {
+      "action": "privacy.medical_data_purged",
+      "category": "privacy",
+      "severity": "info",
+      "source": "privacy",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Retention job removed expired medical data (data.count rows)."
+    },
+    {
+      "action": "privacy.medical_data_read",
+      "category": "privacy",
+      "severity": "info",
+      "source": "privacy",
+      "outcomes": [
+        "success",
+        "failure"
+      ],
+      "description": "Medical or personal data read through the API. outcome=failure for a refused/failed attempt (404 on a foreign id…)."
+    },
+    {
+      "action": "privacy.medical_data_written",
+      "category": "privacy",
+      "severity": "info",
+      "source": "privacy",
+      "outcomes": [
+        "success",
+        "failure"
+      ],
+      "description": "Medical data created or changed (device events, SOS, acknowledgement, profile)."
+    },
+    {
+      "action": "safety.announcement_sent",
+      "category": "safety",
+      "severity": "info",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: ANNOUNCEMENT_SENT."
+    },
+    {
+      "action": "safety.car_command_delivered",
+      "category": "safety",
+      "severity": "info",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: CAR_COMMAND_DELIVERED."
+    },
+    {
+      "action": "safety.car_command_queued",
+      "category": "safety",
+      "severity": "medium",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: CAR_COMMAND_QUEUED."
+    },
+    {
+      "action": "safety.car_pull_over_reported",
+      "category": "safety",
+      "severity": "medium",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: CAR_PULL_OVER_REPORTED."
+    },
+    {
+      "action": "safety.incident_acknowledged",
+      "category": "safety",
+      "severity": "info",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: INCIDENT_ACKNOWLEDGED."
+    },
+    {
+      "action": "safety.incident_escalated",
+      "category": "safety",
+      "severity": "medium",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: INCIDENT_ESCALATED."
+    },
+    {
+      "action": "safety.incident_opened",
+      "category": "safety",
+      "severity": "medium",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: INCIDENT_OPENED."
+    },
+    {
+      "action": "safety.incident_resolved",
+      "category": "safety",
+      "severity": "info",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: INCIDENT_RESOLVED."
+    },
+    {
+      "action": "safety.sos_triggered",
+      "category": "safety",
+      "severity": "medium",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: SOS_TRIGGERED."
+    },
+    {
+      "action": "security.all_sessions_revoked",
+      "category": "security",
+      "severity": "low",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: ALL_SESSIONS_REVOKED."
+    },
+    {
+      "action": "security.login_failed",
+      "category": "security",
+      "severity": "low",
+      "source": "audit",
+      "outcomes": [
+        "failure"
+      ],
+      "description": "Audit trail: LOGIN_FAILED."
+    },
+    {
+      "action": "security.login_succeeded",
+      "category": "security",
+      "severity": "info",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: LOGIN_SUCCEEDED."
+    },
+    {
+      "action": "security.mfa_authenticator_replaced",
+      "category": "security",
+      "severity": "medium",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: MFA_AUTHENTICATOR_REPLACED."
+    },
+    {
+      "action": "security.mfa_challenge_issued",
+      "category": "security",
+      "severity": "info",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: MFA_CHALLENGE_ISSUED."
+    },
+    {
+      "action": "security.mfa_disabled",
+      "category": "security",
+      "severity": "medium",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: MFA_DISABLED."
+    },
+    {
+      "action": "security.mfa_enabled",
+      "category": "security",
+      "severity": "low",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: MFA_ENABLED."
+    },
+    {
+      "action": "security.mfa_recovery_code_used",
+      "category": "security",
+      "severity": "medium",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: MFA_RECOVERY_CODE_USED."
+    },
+    {
+      "action": "security.mfa_recovery_codes_regenerated",
+      "category": "security",
+      "severity": "low",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: MFA_RECOVERY_CODES_REGENERATED."
+    },
+    {
+      "action": "security.mfa_reset_by_admin",
+      "category": "security",
+      "severity": "medium",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: MFA_RESET_BY_ADMIN."
+    },
+    {
+      "action": "security.mfa_verification_failed",
+      "category": "security",
+      "severity": "medium",
+      "source": "audit",
+      "outcomes": [
+        "failure"
+      ],
+      "description": "Audit trail: MFA_VERIFICATION_FAILED."
+    },
+    {
+      "action": "security.password_changed",
+      "category": "security",
+      "severity": "low",
+      "source": "audit",
+      "outcomes": [
+        "success",
+        "failure"
+      ],
+      "description": "Audit trail: PASSWORD_CHANGED."
+    },
+    {
+      "action": "security.password_reset_completed",
+      "category": "security",
+      "severity": "low",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: PASSWORD_RESET_COMPLETED."
+    },
+    {
+      "action": "security.password_reset_requested",
+      "category": "security",
+      "severity": "info",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: PASSWORD_RESET_REQUESTED."
+    },
+    {
+      "action": "security.refresh_token_reuse_detected",
+      "category": "security",
+      "severity": "high",
+      "source": "audit",
+      "outcomes": [
+        "failure"
+      ],
+      "description": "Audit trail: REFRESH_TOKEN_REUSE_DETECTED."
+    },
+    {
+      "action": "security.session_revoked",
+      "category": "security",
+      "severity": "info",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: SESSION_REVOKED."
+    },
+    {
+      "action": "system.admin_bootstrapped",
+      "category": "system",
+      "severity": "high",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: ADMIN_BOOTSTRAPPED."
+    }
+  ],
+  "severities": [
+    "info",
+    "low",
+    "medium",
+    "high",
+    "critical"
+  ],
+  "reasons": [
+    {
+      "reason": "account_locked",
+      "sources": [
+        "LoginFailureReason (modules/auth/application/auth.service.ts)"
+      ]
+    },
+    {
+      "reason": "account_not_authenticable",
+      "sources": [
+        "LoginFailureReason (modules/auth/application/auth.service.ts)"
+      ]
+    },
+    {
+      "reason": "admin_already_exists",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "admin_revoked",
+      "sources": [
+        "SessionRevocationReason (modules/sessions/domain/refresh-session.ts)"
+      ]
+    },
+    {
+      "reason": "already_in_family",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "authentication_required",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "bad_request",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "cannot_act_on_self",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "cannot_remove_yourself",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "confirmation_mismatch",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "conflict",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "csrf_validation_failed",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "device_auth_failed",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "device_not_found",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "device_not_paired",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "device_pairing_invalid",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "device_revoked",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "device_serial_taken",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "device_serial_unavailable",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "device_still_assigned",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "driver_already_paired",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "email_already_in_use",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "event_id_conflict",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "event_timestamp_invalid",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "family_full",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "family_invite_invalid",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "family_member_not_found",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "family_not_found",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "family_owner_only",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "file_not_found",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "forbidden",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "https_required",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "incident_not_found",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "insecure_transport",
+      "sources": [
+        "DeviceAuthFailureReason (infrastructure/observability/app-metrics.ts)"
+      ]
+    },
+    {
+      "reason": "internal_error",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "invalid_credentials",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "invalid_current_password",
+      "sources": [
+        "audit metadata (modules/auth/application/auth.service.ts)",
+        "error code"
+      ]
+    },
+    {
+      "reason": "invalid_email",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "invalid_image",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "invalid_password",
+      "sources": [
+        "LoginFailureReason (modules/auth/application/auth.service.ts)"
+      ]
+    },
+    {
+      "reason": "invalid_signature",
+      "sources": [
+        "DeviceAuthFailureReason (infrastructure/observability/app-metrics.ts)"
+      ]
+    },
+    {
+      "reason": "invitation_invalid",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "invitation_not_found",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "join_request_already_pending",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "join_request_closed",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "join_request_not_found",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "last_member_left",
+      "sources": [
+        "audit metadata (modules/families/application/families.service.ts)"
+      ]
+    },
+    {
+      "reason": "left",
+      "sources": [
+        "DetachReason (modules/families/application/families.service.ts)"
+      ]
+    },
+    {
+      "reason": "logout",
+      "sources": [
+        "SessionRevocationReason (modules/sessions/domain/refresh-session.ts)"
+      ]
+    },
+    {
+      "reason": "logout_all",
+      "sources": [
+        "SessionRevocationReason (modules/sessions/domain/refresh-session.ts)"
+      ]
+    },
+    {
+      "reason": "malformed",
+      "sources": [
+        "DeviceAuthFailureReason (infrastructure/observability/app-metrics.ts)"
+      ]
+    },
+    {
+      "reason": "medical_event_not_found",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "method_not_allowed",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "mfa_challenge_account_state",
+      "sources": [
+        "LoginFailureReason (modules/auth/application/auth.service.ts)"
+      ]
+    },
+    {
+      "reason": "mfa_challenge_invalid",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "mfa_code_invalid",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "mfa_code_required",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "mfa_not_enabled",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "mfa_required",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "mfa_setup_not_started",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "no_active_incident",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "no_response",
+      "sources": [
+        "audit metadata (modules/safety/application/escalation.service.ts)"
+      ]
+    },
+    {
+      "reason": "nonce_replayed",
+      "sources": [
+        "DeviceAuthFailureReason (infrastructure/observability/app-metrics.ts)"
+      ]
+    },
+    {
+      "reason": "not_a_driver",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "not_found",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "not_implemented",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "not_in_family",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "notification_not_found",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "password_changed",
+      "sources": [
+        "SessionRevocationReason (modules/sessions/domain/refresh-session.ts)"
+      ]
+    },
+    {
+      "reason": "password_reset_token_invalid",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "password_unchanged",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "payload_too_large",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "profile_invalid",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "rate_limited",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "removed",
+      "sources": [
+        "DetachReason (modules/families/application/families.service.ts)"
+      ]
+    },
+    {
+      "reason": "request_error",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "revoked_from_another_device",
+      "sources": [
+        "audit metadata (modules/sessions/application/sessions.service.ts)"
+      ]
+    },
+    {
+      "reason": "secret_unreadable",
+      "sources": [
+        "DeviceAuthFailureReason (infrastructure/observability/app-metrics.ts)"
+      ]
+    },
+    {
+      "reason": "service_unavailable",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "session_invalid",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "session_is_current",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "session_not_found",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "sos",
+      "sources": [
+        "audit metadata (modules/safety/application/event-ingestion.service.ts)"
+      ]
+    },
+    {
+      "reason": "stale_timestamp",
+      "sources": [
+        "DeviceAuthFailureReason (infrastructure/observability/app-metrics.ts)"
+      ]
+    },
+    {
+      "reason": "temporary_password_expired",
+      "sources": [
+        "LoginFailureReason (modules/auth/application/auth.service.ts)",
+        "error code"
+      ]
+    },
+    {
+      "reason": "token_reuse_detected",
+      "sources": [
+        "SessionRevocationReason (modules/sessions/domain/refresh-session.ts)"
+      ]
+    },
+    {
+      "reason": "unauthenticated",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "unknown_account",
+      "sources": [
+        "LoginFailureReason (modules/auth/application/auth.service.ts)"
+      ]
+    },
+    {
+      "reason": "unknown_device",
+      "sources": [
+        "DeviceAuthFailureReason (infrastructure/observability/app-metrics.ts)"
+      ]
+    },
+    {
+      "reason": "unspecified",
+      "sources": [
+        "any value that is not a short snake_case enum"
+      ]
+    },
+    {
+      "reason": "unsupported_media_type",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "user_already_in_state",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "user_deleted",
+      "sources": [
+        "SessionRevocationReason (modules/sessions/domain/refresh-session.ts)"
+      ]
+    },
+    {
+      "reason": "user_not_found",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "user_not_soft_deleted",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "user_suspended",
+      "sources": [
+        "SessionRevocationReason (modules/sessions/domain/refresh-session.ts)"
+      ]
+    },
+    {
+      "reason": "validation_failed",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "weak_password",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
+      "reason": "wrong_client",
+      "sources": [
+        "LoginFailureReason (modules/auth/application/auth.service.ts)"
+      ]
+    }
+  ],
+  "dataCategories": [
+    "medical_event",
+    "incident",
+    "location",
+    "personal_profile",
+    "user_record",
+    "vehicle_status"
+  ],
+  "dataScopes": [
+    "self",
+    "family",
+    "admin",
+    "device",
+    "system"
+  ],
+  "actorTypes": [
+    "USER",
+    "DEVICE",
+    "SYSTEM",
+    "CLI",
+    "ANONYMOUS"
+  ],
+  "targetTypes": [
+    "USER",
+    "INVITATION",
+    "SESSION",
+    "FAMILY",
+    "DEVICE",
+    "INCIDENT",
+    "MEDICAL_EVENT"
+  ]
+}

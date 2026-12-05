@@ -319,6 +319,9 @@ jobs:
           docker run --rm --entrypoint sh \
             -v "$PWD/observability/prometheus:/etc/prometheus:ro" \
             "$PROMETHEUS_IMAGE" -c 'promtool check rules /etc/prometheus/rules/*.yml'
+          docker run --rm --entrypoint sh -w /etc/prometheus \
+            -v "$PWD/observability/prometheus:/etc/prometheus:ro" \
+            "$PROMETHEUS_IMAGE" -c 'promtool test rules tests/*.test.yml'
       - name: Alertmanager configuration (rendered)
         run: |
           docker run --rm --entrypoint /bin/sh \

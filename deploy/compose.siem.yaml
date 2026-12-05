@@ -1,0 +1,40 @@
+# SIEM log files on the VPS host, layered on compose.prod.yaml by deploy.sh
+# when SIEM_ENABLED=true in deploy/.env. The Wazuh agent on the host reads:
+#
+#   /var/log/mediane/api/security.jsonl    API security events (mediane.security/1)
+#   /var/log/mediane/caddy/access.jsonl    Caddy access log, sanitized
+#
+# Prepare the host once with `sudo deploy/siem/prepare-host.sh` (directories,
+# owners, logrotate timer): deploy.sh refuses to start without it.
+#
+# stdout and the Docker "local" log driver are unchanged: Alloy and Loki keep
+# receiving the same streams. These files are additional outputs.
+
+services:
+  api:
+    environment:
+      SECURITY_LOG_FILE: /var/log/mediane/api/security.jsonl
+    volumes:
+      # The API runs as 65532 (distroless "nonroot"). The directory is
+      # root:65532 0750: the API can append to the file prepare-host.sh and
+      # logrotate create for it, but cannot create, rename or delete files.
+      - type: bind
+        source: /var/log/mediane/api
+        target: /var/log/mediane/api
+        bind: { create_host_path: false }
+
+  caddy:
+    volumes:
+      # Imported by the "(common)" snippet of the Caddyfile
+      # (import /etc/caddy/siem.d/*.caddy): without this file Caddy only logs
+      # to stdout, as before.
+      - type: bind
+        source: ./caddy/siem-access-log.caddy
+        target: /etc/caddy/siem.d/access-log.caddy
+        read_only: true
+      # Caddy (root in its container) writes and rolls access.jsonl itself
+      # (rename + gzip, never copytruncate); the directory is root:root 0750.
+      - type: bind
+        source: /var/log/mediane/caddy
+        target: /var/log/mediane/caddy
+        bind: { create_host_path: false }

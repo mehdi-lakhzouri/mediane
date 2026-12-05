@@ -1,0 +1,29 @@
+<!--
+  Mediane SIEM log collection: two <localfile> blocks to paste INSIDE the
+  existing <agent_config name="mediane-prod"> of the manager's shared
+  agent.conf (group of the VPS agent), next to the <syscheck> block, which
+  stays as it is. This fragment adds no <syscheck>, <active-response> or
+  <wodle>: FIM and the disabled Active Response are unchanged.
+
+  Both files are JSON Lines; log_format json hands each line to Wazuh's
+  native JSON decoder (fields available as data.event.action, data.request.uri…
+  in alerts, and as <field name="event.action"> in rules).
+
+  The label lets rules and dashboards tell the two streams apart without
+  parsing the path. Keys are plain names: Wazuh adds them to the decoded
+  JSON of each event.
+
+  Rotation: both files are renamed then recreated (never truncated in place).
+  logcollector notices the new inode and reopens the path.
+-->
+<localfile>
+  <log_format>json</log_format>
+  <location>/var/log/mediane/api/security.jsonl</location>
+  <label key="mediane_stream">api-security</label>
+</localfile>
+
+<localfile>
+  <log_format>json</log_format>
+  <location>/var/log/mediane/caddy/access.jsonl</location>
+  <label key="mediane_stream">caddy-access</label>
+</localfile>

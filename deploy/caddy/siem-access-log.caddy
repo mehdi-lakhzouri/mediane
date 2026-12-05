@@ -1,0 +1,29 @@
+# SIEM access log (Wazuh), imported into every site by the Caddyfile's
+# (common) snippet when compose.siem.yaml mounts this file at
+# /etc/caddy/siem.d/. The stdout log (Alloy/Loki) is unchanged.
+#
+# Only what Wazuh rules need: no request or response headers at all (user
+# agents, cookies, device signatures and nonces), no query string, no secret
+# path segment, no TLS session details.
+#
+# Rotation is Caddy's own (rename + new file, never copytruncate): at 20 MiB
+# the file is renamed access-<time>.jsonl and gzip-compressed, 10 kept for
+# at most 14 days, about 40 MB in total.
+log siem {
+	output file /var/log/mediane/caddy/access.jsonl {
+		mode 0640
+		roll_size 20MiB
+		roll_keep 10
+		roll_keep_for 336h
+	}
+	format filter {
+		wrap json
+		fields {
+			request>headers delete
+			resp_headers delete
+			request>tls delete
+			user_id delete
+			import sanitized-uri
+		}
+	}
+}
