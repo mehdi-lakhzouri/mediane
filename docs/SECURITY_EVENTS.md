@@ -110,7 +110,9 @@ the code into [`deploy/wazuh/CATALOG.md`](../deploy/wazuh/CATALOG.md).
   carries the error code only, never the event.
 - **Metrics.** Three series are exposed:
   - `mediane_security_events_written_total{category,outcome}`
-  - `mediane_security_events_dropped_total{reason="write_failed"|"invalid_event"}`
+  - `mediane_security_events_dropped_total{reason="write_failed"|"invalid_event"}`,
+    exported at 0 from startup. Without that, `increase()` would not see the
+    first drop, because the series would appear directly at 1.
   - `mediane_security_log_enabled` (1 when `SECURITY_LOG_FILE` is set)
 
   The alerts are in `observability/prometheus/rules/siem.yml`, tested by
@@ -187,9 +189,13 @@ writer notices that the path points to a new inode and reopens it. Lines
 written in between go to the renamed file, which `delaycompress` keeps
 uncompressed for Wazuh. While the path is missing (between the rename and
 the `create`), the writer stays on the renamed file. It never creates the
-file itself, which avoids racing logrotate. To reopen at once, send SIGHUP
-to the API (PID 1 in its container); the handler is installed only while
-the log is enabled.
+file itself, which avoids racing logrotate. To reopen at once, run
+`docker kill --signal=HUP cabinguard-api-1`. The API handles SIGHUP only while
+the log is enabled, and Nest's shutdown hooks are limited to SIGTERM and
+SIGINT (`configure-app.ts`). Nest's default list includes SIGHUP, and with it
+a HUP stopped the API (exit 0, no Docker restart after a manual signal).
+Never send SIGHUP while the log is disabled: Node's default action ends the
+process.
 
 Tested with real logrotate 3.22.0 and the compiled writer running as
 65532: 60,000 lines across 6 rotations, none missing, none duplicated,

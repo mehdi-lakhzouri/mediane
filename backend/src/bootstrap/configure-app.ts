@@ -94,5 +94,8 @@ export function configureApp(app: NestExpressApplication): void {
     defaultVersion: API_DEFAULT_VERSION,
   });
 
-  app.enableShutdownHooks();
+  // Docker stops with SIGTERM, a terminal with SIGINT. Not the Nest default
+  // list: it includes SIGHUP, which must reopen the security log
+  // (SecurityLogger), not shut the API down.
+  app.enableShutdownHooks(['SIGTERM', 'SIGINT']);
 }

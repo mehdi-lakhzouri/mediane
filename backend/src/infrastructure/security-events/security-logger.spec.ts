@@ -11,10 +11,11 @@ const EVENT: SecurityEventInput = {
   reason: 'FORBIDDEN',
 };
 
+/** Series that moved; the dropped counter also exports its reasons at 0. */
 async function counter(metric: {
   get(): Promise<{ values: { value: number; labels: object }[] }>;
 }) {
-  return (await metric.get()).values;
+  return (await metric.get()).values.filter((v) => v.value !== 0);
 }
 
 describe('SecurityLogger', () => {
@@ -35,6 +36,13 @@ describe('SecurityLogger', () => {
     expect(sink.lines[0].indexOf('\n')).toBe(sink.lines[0].length - 1);
     expect(await counter(metrics.securityEventsWritten)).toEqual([
       { value: 1, labels: { category: 'access', outcome: 'failure' } },
+    ]);
+  });
+
+  it('exports both drop reasons at 0, so the first drop raises the alert', async () => {
+    expect((await metrics.securityEventsDropped.get()).values).toEqual([
+      { value: 0, labels: { reason: 'write_failed' } },
+      { value: 0, labels: { reason: 'invalid_event' } },
     ]);
   });
 

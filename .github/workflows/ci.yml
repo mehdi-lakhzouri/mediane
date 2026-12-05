@@ -353,6 +353,9 @@ jobs:
           cp deploy/production.env.example deploy/.env
           docker compose --project-directory deploy -f deploy/compose.prod.yaml \
             -f deploy/compose.observability.yaml --env-file deploy/.env config --quiet
+          docker compose --project-directory deploy -f deploy/compose.prod.yaml \
+            -f deploy/compose.observability.yaml -f deploy/compose.siem.yaml \
+            --env-file deploy/.env config --quiet
 
   ci-success:
     name: CI success

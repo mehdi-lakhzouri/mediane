@@ -30,7 +30,7 @@ before.
 
 ## Permissions
 
-```
+```text
 /var/log/mediane                     root:root    0755
 /var/log/mediane/api                 root:65532   0750   API: append only, cannot create, rename or delete
 /var/log/mediane/api/security.jsonl  65532:65532  0640   pre-created; logrotate keeps the owner
@@ -80,6 +80,16 @@ from the `mediane` remote, as usual.
 
 0. **Merge and build.** Merge the PR. Note the `sha-<merge>` image. Nothing
    changes on the VPS yet.
+   - Resolve the digests:
+     `docker buildx imagetools inspect ghcr.io/mehdi-lakhzouri/cabinguard-backend:sha-<merge>`,
+     and the same for `cabinguard-migrate`.
+   - Verify each digest with cosign 3 or later (cosign 2 finds no
+     signature). The command is in the header of
+     `.github/workflows/containers.yml`.
+   - Set `BACKEND_IMAGE` and `MIGRATE_IMAGE` to `…@sha256:<digest>`, not
+     `:main`, which moves with every merge.
+   - Before deploying, note the running digests as the rollback target:
+     `docker inspect --format '{{index .RepoDigests 0}}' $(docker inspect --format '{{.Image}}' cabinguard-api-1)`.
 1. **Prepare the host (no container restart).**
    `sudo deploy/siem/prepare-host.sh` on the checkout. Check the `stat`
    output it prints and `systemctl list-timers mediane-siem-logrotate.timer`.
@@ -90,8 +100,9 @@ from the `mediane` remote, as usual.
    duration.
 3. **Enable, in a maintenance window.** Set `SIEM_ENABLED=true` in
    `deploy/.env`, then run `deploy/deploy.sh`. Compose **recreates `api` and
-   `caddy`** (new mounts and environment): plan for a few seconds of
-   downtime.
+   `caddy`** (new mounts and environment). In the rehearsal, health checks
+   every 100 ms showed **about 10 s of unavailability** (9.7 s measured).
+   Rollback (`SIEM_ENABLED=false`) has the same cost.
 4. **Check (first 15 minutes).**
    - `sudo tail -n 3 /var/log/mediane/api/security.jsonl` after a sign-in
      from the web. `sudo tail -n 3 /var/log/mediane/caddy/access.jsonl`.
@@ -122,7 +133,7 @@ From the least to the most invasive:
 | --- | --- | --- |
 | Wazuh noise or errors | Restore the `agent.conf.bak-…` backup on the manager | Collection stops; the files remain |
 | Any problem in the API or Caddy | `SIEM_ENABLED=false` in `deploy/.env`, then `deploy/deploy.sh` | `api` and `caddy` are recreated without the mounts and without `SECURITY_LOG_FILE`; stdout is unchanged |
-| Regression in the code itself | Redeploy the previous `sha-…` image (`BACKEND_IMAGE`) | Back to the previous release |
+| Regression in the code itself | Set `BACKEND_IMAGE` and `MIGRATE_IMAGE` back to the digests noted in step 0, then `deploy/deploy.sh` | Back to the previous release. Safe for the schema: PR 1 and PR 2 add no Prisma migration |
 | Undo the Caddy stdout sanitization | Revert the `deploy/Caddyfile` change, then deploy | Query strings are back in Loki |
 | Remove the host preparation | `sudo systemctl disable --now mediane-siem-logrotate.timer`, then remove `/etc/systemd/system/mediane-siem-logrotate.*` and `/etc/mediane/logrotate-siem.conf`, then `daemon-reload` | Keep or archive `/var/log/mediane` under the retention policy |
 

@@ -1,5 +1,5 @@
 import { SECURITY_LOG_DIR, SECURITY_LOG_FILE } from './utils/security-log-env';
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { getStorageToken } from '@nestjs/throttler';
@@ -118,6 +118,20 @@ describe('Security events (e2e)', () => {
     await act();
     return records().slice(before);
   };
+
+  it('reopens the file on SIGHUP and keeps serving (SIGHUP is not a shutdown)', async () => {
+    // logrotate without SIGHUP is covered by the unit tests; this is the
+    // manual reopen the runbook documents (docker kill --signal=HUP).
+    renameSync(SECURITY_LOG_FILE, `${SECURITY_LOG_FILE}.1`);
+    (process.emit as (event: string) => boolean)('SIGHUP');
+    await request(server).get(`${API}/health`).expect(200);
+    await request(server)
+      .post(`${API}/auth/mobile/login`)
+      .send({ email, password: WRONG_PASSWORD });
+    expect(existsSync(SECURITY_LOG_FILE)).toBe(true);
+    expect(actions()).toHaveLength(1);
+    secrets.push(WRONG_PASSWORD);
+  });
 
   it('writes a failed sign-in once, without the e-mail or the password', async () => {
     const events = await appended(() =>

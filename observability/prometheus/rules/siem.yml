@@ -15,10 +15,12 @@ groups:
             event. Those events are lost for Wazuh. Check `df -h /var/log`,
             the file owner (65532) and the API logs ("Security event dropped").
 
+      # "or vector(0)": a log that never wrote a line has no written series
+      # at all, and must warn too.
       - alert: SecurityLogSilent
         expr: |
           max(mediane_security_log_enabled) == 1
-          and on() sum(increase(mediane_security_events_written_total[6h])) == 0
+          and on() (sum(increase(mediane_security_events_written_total[6h])) or vector(0)) == 0
           and on() sum(increase(mediane_http_requests_total{route!="/api/v1/health"}[6h])) > 500
         for: 30m
         labels:

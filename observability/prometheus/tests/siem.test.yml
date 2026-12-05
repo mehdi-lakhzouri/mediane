@@ -45,6 +45,25 @@ tests:
                 was written. The logger may be stuck on a deleted file or the
                 instrumentation was lost in a release.
 
+  - name: an enabled log that never wrote a line warns too
+    interval: 1m
+    input_series:
+      - series: 'mediane_security_log_enabled'
+        values: '1x600'
+      - series: 'mediane_http_requests_total{route="/api/v1/safety/events",method="GET",status="200",channel="mobile"}'
+        values: '0+5x600'
+    alert_rule_test:
+      - eval_time: 8h
+        alertname: SecurityLogSilent
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "The security log is enabled but wrote nothing in 6 hours"
+              description: >-
+                Traffic reached the API, but no sign-in, access or privacy event
+                was written. The logger may be stuck on a deleted file or the
+                instrumentation was lost in a release.
+
   - name: a writing log does not warn
     interval: 1m
     input_series:

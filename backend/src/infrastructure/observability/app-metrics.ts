@@ -141,6 +141,12 @@ export class AppMetrics {
       labelNames: ['reason'],
       registers,
     });
+    // Exported at 0 from the start: increase() cannot see the first drop of
+    // a series that appears directly at 1, and SecurityEventsDropped would
+    // stay silent on the event that matters most.
+    for (const reason of ['write_failed', 'invalid_event']) {
+      this.securityEventsDropped.inc({ reason }, 0);
+    }
 
     this.medicalEventsReceived = new Counter({
       name: 'mediane_medical_events_received_total',
