@@ -14,7 +14,7 @@ exceptions (`.trivyignore`) point back to this file.
 | Accepted on | 2026-12-05 |
 | Owner | @mehdi-lakhzouri |
 | Review by | **2027-01-05** |
-| Remediated by | **2027-01-31** at the latest |
+| Remediated by | **2027-01-31** at the latest. The `.trivyignore` entry has `exp:2027-01-31`: after that date Trivy reports the finding again |
 
 **Why it is not exploitable here.** The vulnerable code compiles regular
 expressions from `Schema.TemplateLiteral` definitions. Only the Prisma CLI
