@@ -1,5 +1,4 @@
 import {
-  existsSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -56,9 +55,10 @@ describe('SecurityLogFile', () => {
     clock += 1_000;
     // Path missing: the writer creates no file of its own.
     file.write('gap\n');
-    expect(existsSync(path)).toBe(false);
+    expect(readdirSync(dirname(path))).toEqual(['security.jsonl.1']);
 
-    writeFileSync(path, ''); // logrotate `create`
+    // logrotate `create`; "wx" fails if the writer had created the file.
+    writeFileSync(path, '', { flag: 'wx' });
     clock += 1_000;
     file.write('after\n');
     expect(readFileSync(`${path}.1`, 'utf8')).toBe('before\ngap\n');

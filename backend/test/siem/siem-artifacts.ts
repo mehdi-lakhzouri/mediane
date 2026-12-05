@@ -1042,7 +1042,8 @@ export function matrixCsv(): string {
 }
 
 export function matrixMarkdown(): string {
-  const esc = (v: string) => v.replace(/\|/g, '\\|');
+  // Backslashes first: otherwise a "\" before a pipe would cancel its escape.
+  const esc = (v: string) => v.replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
   const rows = matrixRows()
     .map(
       (r) =>
