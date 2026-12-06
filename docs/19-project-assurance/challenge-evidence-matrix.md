@@ -37,7 +37,7 @@ The Phase 1 and Phase 2 papers are not stored in the repository; statements take
 
 | Criterion (points) | Evidence in the repository | Level | Gap to close |
 | --- | --- | --- | --- |
-| Cybersecurity and privacy design (15) | [Threat model](../10-cybersecurity/threat-model.md), [risk register](../10-cybersecurity/risk-register.md), [controls matrix](../10-cybersecurity/security-controls-matrix.md); HMAC with nonces, derived car key, signed replies, CSRF, channel separation; SIEM with application security events; [security tests](security-test-report.md); [privacy report](privacy-report.md) | Strong for the platform, Weak for the in-car link | ESP-NOW keys in public sources (R-30); MFA optional (R-16); SOC reception evidence pending |
+| Cybersecurity and privacy design (15) | [Threat model](../10-cybersecurity/threat-model.md), [risk register](../10-cybersecurity/risk-register.md), [controls matrix](../10-cybersecurity/security-controls-matrix.md); HMAC with nonces, derived car key, signed replies, CSRF, channel separation; SIEM with application security events; [security tests](security-test-report.md); [privacy report](privacy-report.md) | Strong for the platform, Weak for the in-car link | ESP-NOW keys in public sources (R-30); MFA optional (R-16); two SIEM rule coverage gaps |
 | Code quality and benchmarking reproducibility (15) | CI: 293 backend unit, 151 e2e, 34 Playwright, 162 Flutter tests; lint and type checks; generated API and data references with `--check`; `requirements.lock`; scenario gate with JSON report | Partial | Python tests and firmware not in CI; no recorded latency benchmark on target hardware; 216 scanner alerts untriaged |
 | Report quality and architecture documentation (10) | This documentation set (architecture, ADRs, generated references, evidence classes) | Partial | The 6-page Phase 2 paper is not in the repository; its figures must match [model validation](../08-ai/model-validation.md) |
 | Live pitch (5) | — | Not applicable | Prepare the 2-minute demo: detection → countdown → SMS → pull-over, plus one attack rejected |
@@ -69,5 +69,6 @@ The Phase 1 and Phase 2 papers are not stored in the repository; statements take
 1. Commit a real-dataset baseline of the four models and align the paper's figures with it.
 2. Version the third ESP32 board's firmware, or describe it as hardware not yet integrated.
 3. Record the fail-safe bench results (link loss, keep-alive loss, sensor fault, roadside blocked).
-4. Rehearse one attack in the demo (replayed or tampered request rejected and visible in the SIEM).
+4. Rehearse one attack in the demo (replayed or tampered request rejected and visible in the SIEM); the
+   brute-force path (rule 100110, then correlation 100180) is already validated end to end in production.
 5. Close R-16 (administrator MFA) and R-01 (branch protection), which are configuration changes.

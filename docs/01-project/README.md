@@ -35,7 +35,7 @@ unauthorised commands.
 | Cabin unit (Python) | Four research models replaying public datasets, signed gateway to the API | Laptop demonstration | [08-ai](../08-ai/README.md) |
 | Robot car (two ESP32) | Sensor and gateway ECU, drive ECU with pull-over and fail-safes | Bench prototype | [07-iot-and-vehicle](../07-iot-and-vehicle/README.md) |
 | Observability | Prometheus, Alertmanager, Loki, Alloy, Grafana | Production (VPS) | [14-observability](../14-observability/README.md) |
-| SIEM | Wazuh agent on the VPS, manager on a separate SOC VM over Tailscale | Deployed 2026-12-05; SOC evidence pending export | [15-siem-and-soc](../15-siem-and-soc/README.md) |
+| SIEM | Wazuh agent on the VPS, manager on a separate SOC VM over Tailscale | Deployed 2026-12-05; end-to-end detection verified on 2026-12-06 | [15-siem-and-soc](../15-siem-and-soc/README.md) |
 | DevSecOps | CI, SAST, SCA, secrets, containers, DAST, signed images with SBOM | Running on GitHub Actions | [13-devsecops](../13-devsecops/README.md) |
 
 ## Medical events covered

@@ -49,8 +49,8 @@ not been confirmed or dismissed by the team.
 | R-21 | SSH allows key-based root login and X11 forwarding on the VPS | `sshd -T`, 2026-12-06 | L | H | **Medium** | `PermitRootLogin no`, `X11Forwarding no`, `MaxAuthTries 3` | Open |
 | R-22 | The API container has no memory limit and the VPS has no swap: a leak ends in an OOM kill of any process | Compose file; host observed | M | M | **Medium** | `mem_limit` on `api`; small swap file | Open |
 | R-23 | The SOC is a single VM on a team workstation: when it is off, detection stops (events are buffered up to 5,000, then kept only on the VPS) | SOC VM observed | H | M | **Medium** | Document the availability expectation; alert when the agent disconnects | Open |
-| R-24 | The tailnet access policy is not documented; SSH on the SOC VM listens on all interfaces | SOC VM sockets observed; policy not exported | M | M | **Medium** (to verify) | Tag-based policy limiting production to `soc:1514` | Open |
-| R-25 | Alert retention on the Wazuh indexer is not defined | No lifecycle policy exported | M | L | Low | Define retention (for example 90 days) | Open |
+| R-24 | The tailnet policy applied in the admin console is not evidenced (the SOC working copy grants only production → SOC `tcp:1514`); SSH on the SOC VM listens on all interfaces | SOC VM sockets observed; working-copy policy in the SOC export of 2026-12-06 | M | M | **Medium** | Export the applied policy and compare; bind SSH to the needed interface | Open |
+| R-25 | Alert retention on the Wazuh indexer is not defined | No lifecycle (ISM) policy in the SOC export of 2026-12-06 | M | L | Low | Define retention (for example 90 days) | Open |
 
 ## Embedded and vehicle
 

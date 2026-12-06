@@ -89,5 +89,5 @@ verification is marked as such.
 | --- | --- | --- | --- | --- |
 | C-DET-01 | Structured security event log (`mediane.security/1`, 74 actions) | `security-events` | `security-event.spec.ts`, `security-events.e2e-spec.ts`, `siem-artifacts.e2e-spec.ts` | Implemented |
 | C-DET-02 | Volume alerts on authentication, device and access failures | Prometheus `security.yml` | `promtool check rules` | Implemented |
-| C-DET-03 | SIEM rules and correlation on the SOC | Wazuh custom rules | 74/74 synthetic tests reported | Reported (pending export) |
+| C-DET-03 | SIEM rules and correlation on the SOC | Wazuh custom rules ([catalog](../15-siem-and-soc/custom-rules-catalog.md)) | 74/74 synthetic tests; 9 rules validated on production events (SOC export of 2026-12-06) | Implemented (gaps: scanner path list, invitation enumeration without session) |
 | C-DET-04 | Automated response | Wazuh Active Response | — | Not implemented by decision ([ADR-0012](../18-architecture-decisions/ADR-0012-active-response-disabled.md)) |

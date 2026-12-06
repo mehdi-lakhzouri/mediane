@@ -5,7 +5,7 @@ last_reviewed: 2026-12-06
 verified_against_commit: 741523d
 implementation_status: implemented
 deployment_status: production (agent side) and SOC VM (manager side)
-validation_scope: application and agent side verified 2026-12-06; manager reception pending SOC export
+validation_scope: application, agent and manager side verified for the campaign of 2026-12-06 (manager alerts from the SOC evidence export)
 classification: public-sanitized
 ---
 
@@ -19,11 +19,12 @@ classification: public-sanitized
 | Sensitive values never reach the logs | **Verified** (0 canary occurrences, 0 query strings) | Historical: campaign of 2026-12-06 |
 | The agent reads every line, no drop | **Verified** (logcollector counters) | Historical + Observed |
 | Rotation keeps every event, once | **Verified in the lab**; one real rotation observed in production | Historical |
-| The manager receives the events and the expected rule fires | **PENDING_SOC** | Reported only (see [Reported detections](#reported-detections)) |
+| The manager receives the events and the expected rule fires | **Verified** for the 11 API events (matched by `request_id`) and for the Caddy 429, 403 and scanner cases (matched by time); partial for Caddy 401 | Observed: SOC evidence export of 2026-12-06 (see [Manager reception](#manager-reception-2026-12-06)) |
 
-**No Wazuh rule is declared validated end-to-end in this document.** End-to-end validation needs the
-manager-side alert for each campaign `request_id`, which the SOC evidence export provides
-(`runtime/campaign-alert-reception.tsv`).
+Nine Mediane rules are **validated end to end** on production events: 100110, 100180, 100152, 100151,
+100131 (API stream) and 100172, 100175, 100173, 100186 (Caddy stream). Rule 100171 received production
+lines but cannot be tied to a given request from the export. The other 46 rules are validated only by
+the synthetic tests (74 of 74 pass).
 
 ## Campaign of 2026-12-06
 
@@ -120,7 +121,8 @@ Two more apply to the validation procedure:
 - **OBS-07**: logcollector counters are refreshed once a minute. Take agent-side evidence at least
   60 s after the traffic.
 - **OBS-08**: the expected Wazuh rule IDs are not in the repository (`MATRIX.md` has an empty
-  expected-detection column). The rule ID per scenario has to be filled from the manager.
+  expected-detection column). They are now filled from the manager in
+  [Manager reception](#manager-reception-2026-12-06).
 
 ## Deployment of 2026-12-05 (Historical)
 
@@ -135,39 +137,55 @@ deployment report:
 | 15-minute watch after the switch | 15/15 health checks 200, 0 5xx |
 | First scheduled log rotation | Succeeded the same evening |
 
-## Reported detections
+## Manager reception (2026-12-06)
 
-Reported by the project owner from the SOC dashboard, not yet backed by an exported alert extract:
+Source: SOC evidence export `20261206T144355Z` (manager alert files of December 2026, reduced to rule,
+level, `request_id`, action and reason; no full log, no address). Each alert appears twice in the raw
+extract because the script read both the daily archive and `alerts.json`; the tables count each alert
+once.
 
-| Item | Reported status |
-| --- | --- |
-| Rule 100110 | Confirmed on production events |
-| Rule 100171 | Confirmed on production events |
-| Correlation rule 100180 (repeated IAM failures) | Seen in the dashboard after the campaign |
-| Correlation rule 100186 (repeated scanner activity) | Seen in the dashboard after the campaign |
-| Synthetic rule tests | 74/74 passed |
-| Dashboard after the campaign | 44 application alerts, 2 high, 2 correlation, 4 IoT |
+### API events (matched by `request_id`)
 
-The actions matched by rules 100110 and 100171 are not named in the repository, so they cannot be
-mapped to a campaign scenario yet.
+| Test | `request_id` suffix | Event | Rule | Level | Alert time (UTC) | Result |
+| --- | --- | --- | --- | --- | --- | --- |
+| P-IAM-01 | `P-IAM-01` | `security.login_failed` / `unknown_account` | 100110 | 5 | 10:43:58.495 | Validated |
+| P-IAM-02 | `P-IAM-02` | same | 100110 | 5 | 10:44:00.495 | Validated |
+| P-CAD-06 | `P-CAD-06` | same | 100110 | 5 | 10:44:00.502 | Validated |
+| P-IAM-03 | `P-IAM-03` | same | 100110 | 5 | 10:44:00.502 | Validated |
+| P-IAM-04 | `P-IAM-04` | same (fifth failure from the same address in 60 s) | **100180** (correlation, T1110) | 10 | 10:44:02.495 | Validated: the correlation alert replaces 100110 for that event |
+| P-API-04 | `P-API-04` | `http.rate_limited` | 100152 | 5 | 10:44:02.502 | Validated |
+| P-IAM-05 | `P-IAM-05` | `http.rate_limited` | 100152 | 5 | 10:44:02.502 | Validated |
+| P-API-03 | `P-API-03` | `http.csrf_rejected` / `csrf_validation_failed` | 100151 | 8 | 10:44:04.498 | Validated |
+| P-IOT-01 | `P-IOT-01` | `iot.auth_failed` / `malformed` | 100131 | 8 | 10:44:04.502 | Validated |
+| P-IOT-03 | `P-IOT-03` | `iot.auth_failed` / `unknown_device` | 100131 | 8 | 10:44:04.571 | Validated |
+| P-IOT-04 | `P-IOT-04` | `iot.auth_failed` / `stale_timestamp` | 100131 | 8 | 10:44:06.498 | Validated |
 
-## Manager reception: what remains to confirm
+11 events written by the API, 11 alerts on the manager, all on agent 001 and the `api-security` stream,
+with the expected action and reason.
 
-| Request (`request_id` suffix) | Expected event | Status |
-| --- | --- | --- |
-| P-IAM-01, P-IAM-02, P-CAD-06, P-IAM-03, P-IAM-04 | `security.login_failed` / `unknown_account` | PENDING_SOC |
-| P-IAM-05, P-API-04 | `http.rate_limited` | PENDING_SOC |
-| P-API-03 | `http.csrf_rejected` | PENDING_SOC |
-| P-IOT-01, P-IOT-03, P-IOT-04 | `iot.auth_failed` (malformed, unknown_device, stale_timestamp) | PENDING_SOC |
-| P-API-01, P-CAD-03, P-CAD-04, P-CAD-05 | Caddy 401 / 404 lines | PENDING_SOC |
+### Caddy lines (matched by time)
 
-Procedure: for each API event, search the manager alerts for `data.request_id`; for Caddy lines,
-search by time, path and status (Caddy does not keep request headers). Record the rule ID for each
-scenario. A rule becomes **validated end-to-end** only when its alert is found for the campaign event
-that should trigger it.
+Caddy alerts carry no `request_id` in the export, so they are matched by rule and timestamp (exact
+first and last alert times per rule and day).
+
+| Test | Caddy status | Expected rule | Alerts on 2026-12-06 | Result |
+| --- | --- | --- | --- | --- |
+| P-IAM-05, P-API-04 | 429 | 100172 | 2, both at 10:44:02.504 | Validated |
+| P-API-03 | 403 | 100175 | 2: 10:21:12 (earlier check) and 10:44:04.502 | Validated |
+| P-CAD-04 (11 scanner requests) | 404 | 100173, then 100186 | 100173: 4 and 100186: 1, between 10:44:06 and 10:44:10 | Validated for the 5 requests whose path is in the rule's list; 6 paths are not covered ([gap](detection-engineering.md#gaps-found-with-the-export)) |
+| P-API-01, P-CAD-05, sign-in 401s | 401 | 100171 | 20 between 10:15:48 and 10:44:14 | Received; not attributable per request from the export |
+| P-CAD-03 (unknown route) | 404 | none | — | As expected: no rule targets a generic 404 |
+| P-CAD-05 (invitation enumeration) | 401 | 100174, 100187 expected by the design | none | **Not detected**: these rules need a 404, the unauthenticated lookup gets 401 ([gap](detection-engineering.md#gaps-found-with-the-export)) |
+
+### Rule totals for 2026-12-06
+
+44 alerts from 10 Mediane rules, 2 of them correlation alerts at level 10 and 4 IoT alerts. Per-rule
+counts are in [wazuh-soc-platform.md](wazuh-soc-platform.md#dashboards). These figures match the
+dashboard summary the project owner reported after the campaign (44 application alerts, 2 high,
+2 correlation, 4 IoT).
 
 ## Related documentation
 
-[Detection engineering](detection-engineering.md) · [SOC platform](wazuh-soc-platform.md) ·
+[Detection engineering](detection-engineering.md) · [Rule catalog](custom-rules-catalog.md) · [SOC platform](wazuh-soc-platform.md) ·
 [Log collection and rotation](log-collection-and-rotation.md) · [Troubleshooting](siem-troubleshooting.md) ·
 [SIEM detection testing](../16-testing-and-validation/siem-detection-testing.md)

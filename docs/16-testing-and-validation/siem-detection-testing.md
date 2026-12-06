@@ -3,9 +3,9 @@ title: SIEM detection testing
 document_id: MED-TST-002
 last_reviewed: 2026-12-06
 verified_against_commit: 741523d
-implementation_status: samples and expectations in the repository; rule tests on the SOC VM (reported)
+implementation_status: samples and expectations in the repository; rule tests on the SOC VM
 deployment_status: SOC VM
-validation_scope: repository samples; SOC-side results pending export
+validation_scope: repository samples; SOC-side test results and manager alerts from the SOC export of 2026-12-06
 classification: public-sanitized
 ---
 
@@ -16,8 +16,8 @@ Three levels of evidence are needed before a Wazuh rule can be called validated 
 | Level | Question | Tool | Status |
 | --- | --- | --- | --- |
 | 1. Producer | Does the application write the expected event? | Backend tests, lab campaign | **Verified** (2026-12-06) |
-| 2. Rule | Does the rule fire on that line, and only on it? | `wazuh-logtest` with the repository samples | **Reported** 74/74, pending export |
-| 3. Pipeline | Did the manager receive the production event and raise the alert? | Alert search by `request_id` | **PENDING_SOC** |
+| 2. Rule | Does the rule fire on that line, and only on it? | `wazuh-logtest` with the repository samples | **Verified**: 74/74 (SOC export) |
+| 3. Pipeline | Did the manager receive the production event and raise the alert? | Alert search by `request_id` | **Verified** for 9 rules on the campaign of 2026-12-06 ([report](../15-siem-and-soc/siem-validation-report.md#manager-reception-2026-12-06)) |
 
 ## Samples (Repository)
 

@@ -5,7 +5,7 @@ last_reviewed: 2026-12-06
 verified_against_commit: 741523d
 implementation_status: implemented
 deployment_status: production (VPS agent and log sources); SOC VM partially verified
-validation_scope: production (application side), laboratory, synthetic rule tests (reported)
+validation_scope: production (application, agent and manager side), laboratory, synthetic rule tests (SOC export of 2026-12-06)
 classification: public-sanitized
 ---
 
@@ -27,7 +27,7 @@ Detection content (rules) is in [detection-engineering.md](detection-engineering
 | `mediane-siem-logrotate.timer` | VPS host, systemd | Hourly rotation of the API security log (rename + create) | Observed 2026-12-06 (timer active) |
 | Wazuh agent 4.14.11, ID 001 | VPS host, native package | Reads the two JSON files, the journal, dpkg log, FIM, SCA, rootcheck and syscollector | Observed 2026-12-06 (`wazuh-control info`, `status='connected'`) |
 | Tailscale | VPS and SOC VM, native clients | Carries agent traffic to the manager on TCP 1514 | Observed 2026-12-06 (manager address is a tailnet address; peer link `active; direct`) |
-| Wazuh manager, indexer, dashboard | SOC VM, Docker Compose single-node | Decoding, rules, alert storage, SOC dashboard | Observed 2026-12-06 (listening sockets only); configuration **pending export** |
+| Wazuh manager, indexer, dashboard | SOC VM, Docker Compose single-node | Decoding, rules, alert storage, SOC dashboard | Observed 2026-12-06 (listening sockets; configuration, rules and alerts from the SOC export) |
 
 ## Data flow
 

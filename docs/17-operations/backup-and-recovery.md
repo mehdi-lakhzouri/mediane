@@ -23,7 +23,7 @@ it, and what is missing.
 | Application code and images | Git repositories; signed images in GHCR | By design | In place |
 | Android release key | Release owner's machine, outside the repository | Owner-managed copy | Losing it breaks in-place app updates |
 | Security and access logs | `/var/log/mediane` on the VPS, 14 days; Wazuh manager | Forwarded to the SOC | Retention on the indexer not documented |
-| SOC configuration (rules, dashboards) | SOC VM working directory | Not exported | **Gap**: pending the SOC evidence export |
+| SOC configuration (rules, dashboards) | SOC VM working directory and Docker volumes | A sanitized copy of rules, tests and configuration exists in the evidence export of 2026-12-06 (no certificates, no indexer data) | **Gap**: no backup of the SOC VM or of the indexer |
 | Observability data | Prometheus (15 days), Loki (7 days) volumes | None | Accepted: operational data only |
 
 ## Recovery objectives

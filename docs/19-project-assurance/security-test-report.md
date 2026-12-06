@@ -86,9 +86,12 @@ Notable findings carried to the [risk register](../10-cybersecurity/risk-registe
 ## SIEM campaign (2026-12-06)
 
 Production: 15 evaluated, 14 pass, 1 fail (a test-plan error, not a product defect), 35 skipped. Lab:
-50 of 50 pass. Infrastructure: 8 pass, 2 skipped. Manager-side reception is **pending** the SOC export,
-so no Wazuh rule is declared validated end to end
-([SIEM validation report](../15-siem-and-soc/siem-validation-report.md)).
+50 of 50 pass. Infrastructure: 8 pass, 2 skipped. On the manager (SOC export of 2026-12-06), all 11 API
+events of the campaign raised their expected rule, and nine rules are validated end to end, including
+the correlation rules 100180 (brute force) and 100186 (scanner). Two detection gaps were found: six of
+the eleven scanner requests match no rule, and unauthenticated invitation enumeration (401) does not
+reach the invitation rules, which expect a 404
+([SIEM validation report](../15-siem-and-soc/siem-validation-report.md#manager-reception-2026-12-06)).
 
 ## Host review (2026-12-06, read-only)
 
@@ -103,5 +106,5 @@ so no Wazuh rule is declared validated end to end
 1. Run the firmware fail-safe sketches and record the results (time to stop, frames lost).
 2. Add the Python tests to CI.
 3. Triage the 216 alerts and switch the gate to enforcing mode.
-4. Export the SOC evidence to close the end-to-end SIEM validation.
+4. Extend rule 100173's path list and cover unauthenticated invitation enumeration.
 5. Require MFA for administrators (R-16) and protect `main` (R-01).

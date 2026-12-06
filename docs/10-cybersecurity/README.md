@@ -19,7 +19,7 @@ covers the API and its clients, the cabin unit and the embedded boards, the host
 | API | CSRF, strict cookies, validation, 18 rate-limit policies, production configuration guard, uniform errors | Console CSP allows inline scripts (R-10) |
 | Devices | HMAC signatures with nonces, encrypted secrets, separate car key, signed replies, TLS verified on the board | ESP-NOW keys public (R-30), no secure boot (R-31), no message authentication between ECUs (R-32) |
 | Platform | Distroless non-root containers, signed images pinned by digest, key-only SSH, fail2ban, UFW | No branch protection (R-01), no backups (R-20), API without memory limit (R-22) |
-| Detection | Structured security events, masking verified, SIEM over Tailscale, Prometheus security alerts | SOC results not yet exported; single SOC VM (R-23) |
+| Detection | Structured security events, masking verified, SIEM over Tailscale, Prometheus security alerts | Single SOC VM (R-23); no index retention (R-25); scanner and invitation-enumeration rules incomplete |
 
 ## Documents
 

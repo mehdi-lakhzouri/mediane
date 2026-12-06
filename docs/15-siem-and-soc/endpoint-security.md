@@ -5,15 +5,16 @@ last_reviewed: 2026-12-06
 verified_against_commit: 741523d
 implementation_status: implemented (agent side)
 deployment_status: production
-validation_scope: configuration observed; results pending SOC export
+validation_scope: configuration observed on the VPS and in the SOC export of 2026-12-06; results not exported
 classification: public-sanitized
 ---
 
 # Endpoint security on the production VPS
 
-The Wazuh agent provides four host-level controls. Their **configuration** is observed on the VPS;
-their **results** (alerts, SCA score, vulnerability list) live on the manager and are not yet
-exported.
+The Wazuh agent provides four host-level controls. Their **configuration** is observed on the VPS,
+and the shared FIM settings below match the `mediane-prod` group configuration exported from the
+manager on 2026-12-06. Their **results** (alerts, SCA score, vulnerability list) live on the manager
+and were not part of that export.
 
 ## File integrity monitoring (FIM)
 

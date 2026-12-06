@@ -44,7 +44,7 @@ host. The dashboard listens on `127.0.0.1:443` only.
 
 | Item | Why it matters | Evidence needed |
 | --- | --- | --- |
-| Tailnet access policy (ACL / grants) | Without a policy restricting `<prod-node>` to `<soc-node>:1514`, any tailnet device can reach SSH on both nodes | Sanitized policy file (SOC export `network/tailscale/policies/`) |
+| Tailnet access policy (ACL / grants) | Without a policy restricting `<prod-node>` to `<soc-node>:1514`, any tailnet device can reach SSH on both nodes | The SOC working copy grants only `<prod-node>` → `<soc-node>` `tcp:1514` (SOC export of 2026-12-06); the policy applied in the admin console is still to be exported |
 | Key expiry setting of both nodes | An expired node key silently cuts the SIEM feed | Admin console screenshot or `tailscale status --json` field `KeyExpiry` |
 | Members of the tailnet | Personal devices on the same tailnet widen the trust boundary | Device list (names redacted) |
 

@@ -27,7 +27,7 @@ repository** by the project owner. Only sanitized summaries are published in `do
 | E-08 | 2026-11-16 | AI synthetic baseline | Repository | `docs/ai-synthetic-baseline.json`: 8 scenarios, 0 errors, 9 quality findings | [Model validation](../08-ai/model-validation.md) |
 | E-09 | 2026-12-06 | Vercel project metadata (API) | Observed | Project and deployment status of the console; no environment values read | [Deployment runbook](../17-operations/deployment-runbook.md#console-vercel) |
 | E-10 | 2026-12-03 | Android release 1.2.0 | Repository | GitHub Release with APK SHA-256 and signer fingerprint | [Mobile release](../17-operations/mobile-release.md) |
-| E-11 | Pending | SOC evidence export (`/srv/mediane-docs-export`) | PENDING_SOC | Manager components and versions, rule catalogue, campaign alert reception, dashboard panels, index retention | [SIEM troubleshooting](../15-siem-and-soc/siem-troubleshooting.md#collecting-soc-evidence) |
+| E-11 | 2026-12-06 | SOC evidence export `20261206T144355Z`, run by the SOC owner and read by the documentation account | Observed | 154 sanitized files, self-check passed: manager version, daemons and configuration, agents and groups, the 9 deployed rule files, 74/74 synthetic test results, campaign alert reception, alert counts per rule, dashboard pack v1, working-copy tailnet policy. Certificates, keys, `.env`, internal users and dashboard API credentials excluded by the script | [Validation report](../15-siem-and-soc/siem-validation-report.md#manager-reception-2026-12-06), [SOC platform](../15-siem-and-soc/wazuh-soc-platform.md), [rule catalog](../15-siem-and-soc/custom-rules-catalog.md) |
 
 ## Rules for adding evidence
 

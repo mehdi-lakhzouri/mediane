@@ -14,9 +14,10 @@ VPS to a Wazuh SOC running on a separate virtual machine, reached only through T
 | Status | Item |
 | --- | --- |
 | Verified | The API writes structured security events; Caddy writes a sanitized access log; the Wazuh agent reads both with no drop; masking holds (campaign of 2026-12-06) |
-| Observed | Agent configuration, FIM scope, Tailscale link, SOC VM network exposure |
-| Reported | 56 custom rules (8 correlation), 74/74 synthetic tests, an 18-panel dashboard, rules 100110 and 100171 confirmed, 100180 and 100186 seen |
-| Pending | Manager reception per campaign event, rule XML, dashboard saved objects, SCA and vulnerability results (SOC export) |
+| Verified (end to end) | Manager reception of every API event of the campaign; 9 rules validated on production events, including correlation rules 100180 and 100186 (SOC export of 2026-12-06) |
+| Observed | Agent configuration, FIM scope, Tailscale link, SOC VM network exposure; manager version, daemons, agents, 56 custom rules (8 correlation), 74/74 synthetic tests (SOC export) |
+| Reported | The 18-panel "SOC Command Center V2" dashboard in use |
+| Gaps | Index retention, SCA and vulnerability results, dashboard V2 saved objects, scanner and invitation-enumeration rule coverage |
 
 ## Documents
 
@@ -30,8 +31,9 @@ VPS to a Wazuh SOC running on a separate virtual machine, reached only through T
 | [wazuh-agent-deployment.md](wazuh-agent-deployment.md) | Agent on the VPS, centralized configuration |
 | [endpoint-security.md](endpoint-security.md) | FIM, SCA, rootcheck, syscollector |
 | [wazuh-soc-platform.md](wazuh-soc-platform.md) | SOC VM, manager, indexer, dashboard |
-| [detection-engineering.md](detection-engineering.md) | Rule inputs, correlation, false positives, testing |
-| [siem-validation-report.md](siem-validation-report.md) | Campaign and deployment results, pending confirmations |
+| [detection-engineering.md](detection-engineering.md) | Rule inputs, correlation, coverage gaps, false positives, testing |
+| [custom-rules-catalog.md](custom-rules-catalog.md) | Generated: the 56 deployed Mediane rules with conditions, correlation and groups |
+| [siem-validation-report.md](siem-validation-report.md) | Campaign and deployment results, manager reception per event |
 | [siem-troubleshooting.md](siem-troubleshooting.md) | Step-by-step diagnosis, evidence collection, switch-off |
 
 A generated `custom-rules-catalog.md` will be added from the SOC export

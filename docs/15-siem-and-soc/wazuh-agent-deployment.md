@@ -124,10 +124,12 @@ received or alerted on the events.
 
 ## Gaps
 
-- Agent group assignment and synchronization status as seen by the manager
-  (`agent_groups -S -i 001`) — pending the SOC export.
-- Enrollment method (password, agent name, certificate) — not observable from the VPS without
-  reading secrets; pending the SOC export.
+- Enrollment method: the manager's `authd` accepts enrollment without a password, but its port 1515
+  is not published outside the SOC's Docker network (SOC export of 2026-12-06), so new agents cannot
+  enroll from the network. The agent's own key was not inspected.
+
+Seen from the manager (SOC export of 2026-12-06): agent 001 is active, version 4.14.11, member of the
+groups `default` and `mediane-prod`, and its shared configuration is synchronized.
 
 ## Related documentation
 

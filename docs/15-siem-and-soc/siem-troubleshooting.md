@@ -133,8 +133,10 @@ After the export, the documentation is updated with:
 node docs/tools/generate-wazuh-rule-catalog.mjs <export>/runtime/deployed-rules "SOC export <date>"
 ```
 
-and `runtime/campaign-alert-reception.tsv` replaces the PENDING_SOC rows of the
-[validation report](siem-validation-report.md#manager-reception-what-remains-to-confirm).
+and `runtime/campaign-alert-reception.tsv` fills the
+[manager reception](siem-validation-report.md#manager-reception-2026-12-06) tables of the validation
+report. Leave Wazuh's example `local_rules.xml` out of the catalog. The script reads the current day
+twice (daily archive and `alerts.json`): count each alert once.
 
 ## Emergency switch-off
 
