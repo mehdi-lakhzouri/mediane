@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace
 
 const attr = (s, name) => s.match(new RegExp(`\\b${name}="([^"]*)"`))?.[1];
 const text = (s) => s.replace(/<!--[\s\S]*?-->/g, '').replace(/\s+/g, ' ').trim();
-const esc = (s) => String(s ?? '').replace(/\|/g, '\\|').replace(/</g, '&lt;');
+const esc = (s) => String(s ?? '').replace(/[[\]]/g, '\\$&').replace(/\|/g, '\\|').replace(/</g, '&lt;');
 
 const rules = [];
 for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.xml')).sort()) {
@@ -29,6 +29,8 @@ for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.xml')).sort())
       ...child('match').map((x) => `match ${x.value}`),
       ...child('regex').map((x) => `regex ${x.value}`),
       ...child('url').map((x) => `url ${x.value}`),
+      ...['status', 'srcip', 'dstip', 'user', 'hostname', 'program_name', 'protocol', 'action', 'id', 'extra_data']
+        .flatMap((tag) => child(tag).map((x) => `${tag} ${attr(x.attrs, 'negate') === 'yes' ? '!~' : '~'} ${x.value}`)),
       ...child('location').map((x) => `location ${x.value}`),
     ];
     const parents = [...child('if_sid'), ...child('if_matched_sid'), ...child('if_group'), ...child('if_matched_group')]
