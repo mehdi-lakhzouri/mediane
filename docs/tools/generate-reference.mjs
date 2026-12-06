@@ -98,13 +98,15 @@ function extractRoutes() {
   return routes;
 }
 
+// Escape a value for a Markdown table cell: backslashes first, then the column separator.
+const esc = (t) => String(t).replace(/[\\|]/g, '\\$&');
+
 function apiReference(routes) {
   const policies = fs.readFileSync(path.join(BACKEND, 'src/modules/security/presentation/rate-limit.policies.ts'), 'utf8');
   const policyRows = [...policies.matchAll(/^\s+([A-Z_]+): \{ limit: (\d+), ttlSeconds: (\d+)(?:, blockSeconds: (\d+))? \}/gm)]
     .map((m) => `| \`${m[1]}\` | ${m[2]} | ${m[3]} s | ${m[4] ? m[4] + ' s' : '—'} |`).join('\n');
   const byModule = new Map();
   for (const r of routes) (byModule.get(r.module) ?? byModule.set(r.module, []).get(r.module)).push(r);
-  const esc = (t) => String(t).replace(/\|/g, '\\|');
   let out = header('API reference', '`backend/src/**/*.controller.ts`') + `
 Verified against commit \`${commit}\`. ${routes.length} routes, all under the global prefix \`/api/v1\`.
 The response envelope, error format and validation rules are described in
@@ -208,7 +210,7 @@ ${models.map((m) => `- [${m.name}](#${m.name.toLowerCase()}) (\`${table(m)}\`)`)
       const def = f.attrs.match(/@default\(((?:[^()]|\([^()]*\))*)\)/)?.[1] ?? (f.attrs.includes('@updatedAt') ? 'updated at' : '');
       const cons = [f.attrs.includes('@id') ? 'PK' : '', f.attrs.includes('@unique') ? 'unique' : ''].filter(Boolean).join(', ');
       const type = enumNames.has(f.type) ? `enum [${f.type}](#enum-${f.type.toLowerCase()})` : `${f.type}${dbType ? ` (${dbType})` : ''}`;
-      out += `| \`${f.name}\` | ${type}${f.list ? '[]' : ''} | ${f.optional ? 'yes' : 'no'} | ${def ? `\`${def}\`` : ''} | ${cons} | ${sensitivityOf(m.name, f.name)} | ${f.doc.replace(/\|/g, '\\|')} |\n`;
+      out += `| \`${f.name}\` | ${type}${f.list ? '[]' : ''} | ${f.optional ? 'yes' : 'no'} | ${def ? `\`${def}\`` : ''} | ${cons} | ${sensitivityOf(m.name, f.name)} | ${esc(f.doc)} |\n`;
     }
     const keys = m.attrs.filter((a) => /^@@(id|unique|index)/.test(a));
     if (keys.length) out += `\nKeys and indexes: ${keys.map((k) => `\`${k}\``).join(', ')}.\n`;
@@ -224,7 +226,7 @@ ${models.map((m) => `- [${m.name}](#${m.name.toLowerCase()}) (\`${table(m)}\`)`)
   }
   out += `\n## Enums\n`;
   for (const e of enums) out += `\n### Enum ${e.name}\n\n${e.doc ? e.doc + '\n\n' : ''}${e.values.map((v) => `\`${v}\``).join(', ')}\n`;
-  out += `\n## SQL-only invariants\n\nDeclared in migrations because Prisma cannot express them. They hold under concurrent requests.\n\n| Migration | Statement |\n| --- | --- |\n${sqlInvariants.map((s) => `| \`${s.migration}\` | \`${s.sql.replace(/\|/g, '\\|')}\` |`).join('\n')}\n`;
+  out += `\n## SQL-only invariants\n\nDeclared in migrations because Prisma cannot express them. They hold under concurrent requests.\n\n| Migration | Statement |\n| --- | --- |\n${sqlInvariants.map((s) => `| \`${s.migration}\` | \`${esc(s.sql)}\` |`).join('\n')}\n`;
   return out;
 }
 

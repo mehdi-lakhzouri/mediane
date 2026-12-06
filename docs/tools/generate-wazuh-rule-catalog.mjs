@@ -14,12 +14,22 @@ if (!dir) { console.error('usage: generate-wazuh-rule-catalog.mjs <rules dir> [s
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', '..');
 
 const attr = (s, name) => s.match(new RegExp(`\\b${name}="([^"]*)"`))?.[1];
-const text = (s) => s.replace(/<!--[\s\S]*?-->/g, '').replace(/\s+/g, ' ').trim();
-const esc = (s) => String(s ?? '').replace(/[[\]]/g, '\\$&').replace(/\|/g, '\\|').replace(/</g, '&lt;');
+// Remove XML comments until none is left, so a nested or split marker cannot survive one pass.
+const stripComments = (s) => {
+  let previous;
+  do {
+    previous = s;
+    s = s.replace(/<!--[\s\S]*?-->/g, '');
+  } while (s !== previous);
+  return s;
+};
+const text = (s) => stripComments(s).replace(/\s+/g, ' ').trim();
+// Escape for a Markdown table cell: backslashes, brackets and pipes, then HTML.
+const esc = (s) => String(s ?? '').replace(/[\\[\]|]/g, '\\$&').replace(/</g, '&lt;');
 
 const rules = [];
 for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.xml')).sort()) {
-  const xml = fs.readFileSync(path.join(dir, file), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+  const xml = stripComments(fs.readFileSync(path.join(dir, file), 'utf8'));
   for (const m of xml.matchAll(/<rule\b([^>]*)>([\s\S]*?)<\/rule>/g)) {
     const [, head, body] = m;
     const child = (tag) => [...body.matchAll(new RegExp(`<${tag}\\b([^>]*)>([\\s\\S]*?)</${tag}>`, 'g'))].map((x) => ({ attrs: x[1], value: text(x[2]) }));
