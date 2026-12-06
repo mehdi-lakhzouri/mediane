@@ -58,4 +58,4 @@ groups:
           summary: "The root filesystem will be full within 24 hours at the current rate"
           description: >-
             Look for a runaway log first: du -sh /var/log/mediane/* /var/lib/docker/containers.
-            Log rotation caps the SIEM logs at about 100 MB (docs/SIEM_DEPLOYMENT.md).
+            Log rotation caps the SIEM logs at about 100 MB (docs/17-operations/siem-deployment-and-rollback.md).

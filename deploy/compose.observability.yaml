@@ -8,7 +8,7 @@
 #       ssh -N -L 3101:127.0.0.1:3101 ubuntu@<vps>   then http://127.0.0.1:3101
 #   - node-exporter runs in the host network namespace (true host network
 #     statistics) and listens on the "hostmetrics" bridge gateway only, which
-#     UFW must allow from that bridge (docs/OBSERVABILITY.md).
+#     UFW must allow from that bridge (docs/14-observability/README.md).
 #   - Alloy reads containers through a read-only Docker API proxy.
 #
 # Images are pinned to an exact version and digest; update both together.

@@ -8,7 +8,7 @@
 
 # effect 3.20.0, ReDoS (GHSA-7589-6fvf-x4pw), pinned by @prisma/config 7.10.1.
 # Not reachable: only the Prisma CLI loads it, on our own prisma.config.ts.
-# Details and remediation plan: docs/RISK_ACCEPTANCES.md (RA-2026-01).
+# Details and remediation plan: docs/10-cybersecurity/risk-acceptances.md (RA-2026-01).
 # Owner: @mehdi-lakhzouri. Review: 2027-01-05. The exception expires on
 # 2027-01-31 (exp:), after which the finding is reported again.
 CVE-2026-121707 exp:2027-01-31

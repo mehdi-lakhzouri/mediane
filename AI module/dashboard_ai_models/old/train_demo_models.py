@@ -5,7 +5,7 @@
 The demo models use exactly the same features, model types and file formats as the
 team's notebooks, but they learned from simulated signals. They show that the pipeline
 works end to end; their scores mean nothing medically. Replace them with the real
-files from the notebooks (see EXPORT_FROM_NOTEBOOKS.md): the dashboard picks the real
+files from the notebooks (see docs/08-ai/model-export-from-notebooks.md): the dashboard picks the real
 files automatically when they are in models/.
 """
 import os
