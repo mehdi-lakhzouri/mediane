@@ -1,6 +1,6 @@
 // Local log collection: Docker containers (PostgreSQL, Redis, the stack) and
 // the applications started on the host, which write JSON lines to the
-// repository's logs/ directory when asked to (see docs/OBSERVABILITY.md):
+// repository's logs/ directory when asked to (see docs/14-observability/loki-and-alloy.md):
 //   backend  LOG_FILE=../logs/api.log
 //   AI       MEDIANE_AI_LOG_FILE=../../logs/ai.log
 

@@ -249,7 +249,7 @@ def live():
         if any(r["kind"].startswith("DEMO") for r in eng.models_info()):
             st.warning("DEMO models are trained on synthetic signals: they show the pipeline works, their scores "
                        "mean nothing medically. Put the real files from the notebooks in models/ (see "
-                       "EXPORT_FROM_NOTEBOOKS.md) and press Reset.")
+                       "docs/08-ai/model-export-from-notebooks.md) and press Reset.")
 
 
 live()

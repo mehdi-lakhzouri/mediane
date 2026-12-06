@@ -152,7 +152,7 @@ if [ "$OBSERVABILITY" = true ]; then
 fi
 "${COMPOSE[@]}" ps
 if [ "$SIEM" = true ]; then
-  printf '%s\n' 'SIEM logs: /var/log/mediane/api/security.jsonl and /var/log/mediane/caddy/access.jsonl (docs/SIEM_DEPLOYMENT.md).'
+  printf '%s\n' 'SIEM logs: /var/log/mediane/api/security.jsonl and /var/log/mediane/caddy/access.jsonl (docs/17-operations/siem-deployment-and-rollback.md).'
 fi
 printf '%s\n' 'Backend started. Verify HTTPS health and the Vercel sign-in before considering the deployment complete.'
 if [ "$OBSERVABILITY" = true ]; then
