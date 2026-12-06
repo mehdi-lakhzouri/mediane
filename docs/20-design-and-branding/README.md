@@ -5,7 +5,7 @@ last_reviewed: 2026-12-06
 verified_against_commit: 741523d
 implementation_status: brand applied in the app and the console; mockups are concept material
 deployment_status: production (app 1.2.0, console)
-validation_scope: design folder, app theme code, console layout
+validation_scope: tracked mockups, local design folder (not versioned), app theme code, console layout
 classification: public-sanitized
 ---
 
@@ -20,18 +20,25 @@ identifiers. Changing them would break installed apps, App Links and deployments
 
 ## Assets (`design/`)
 
-| Folder | Content | Status |
-| --- | --- | --- |
-| `design/brand/source` | Mediane wordmark on dark and on light, blue app icon | Current |
-| `design/brand` | Former CabinGuard mark and app icon master | Historical |
-| `design/brand/previews` | Mobile (alert, family, home, notifications, sharing) and web (dashboard, landing) previews | Current previews |
-| `design/mobile-app` | 25 PNG mockups (853 × 1844): screens 01 to 24 of the authentication, family and dashboard flows, plus a second onboarding variant | Concept, see below |
-| `design/architecture` | Two 1920 × 1080 architecture images, prompts, logo references | **Outdated**: inspected on 2026-12-01, they still show the AI service and PostgreSQL on the VPS |
-| `design/promo`, `marketing/promo-video` | Promotional video and audio sources | Marketing material |
+`.gitignore` excludes `/design/` and `/marketing/` ("local design explorations and marketing-video
+source/assets are not shipped"). Only the 24 mobile mockups below are tracked; every other folder exists
+on the team's machines only.
+
+| Folder | Content | In Git | Status |
+| --- | --- | --- | --- |
+| `design/mobile-app` | 24 PNG mockups (853 × 1844), screens 01 to 24 of the authentication, family and dashboard flows | Yes | Concept, see below |
+| `design/brand/source` | Mediane wordmark on dark and on light, blue app icon | No | Current |
+| `design/brand` | Former CabinGuard mark and app icon master | No | Historical |
+| `design/brand/previews` | Mobile and web previews | No | Current previews |
+| `design/architecture` | Two 1920 × 1080 architecture images, prompts, logo references | No | **Outdated**: inspected on 2026-12-01, they still show the AI service and PostgreSQL on the VPS |
+| `design/promo`, `marketing/` | Promotional video and audio sources | No | Marketing material |
+
+The app and console use their own copies of the brand assets (`driver_health_app/assets`,
+`frontend/apps/web/public`), which are versioned.
 
 The mockups and architecture images were generated with an image model from written prompts
-(recorded in `design/architecture/generation-prompts.txt`). Logos of third-party technologies in those
-images are rendered reproductions, not the original vector artwork.
+(recorded in the local `design/architecture/generation-prompts.txt`). Logos of third-party
+technologies in those images are rendered reproductions, not the original vector artwork.
 
 ### Mobile mockups versus the implementation
 

@@ -33,5 +33,5 @@ Documents marked *generated* are rebuilt by a tool and checked in CI.
 | `.github/workflows/` | [DevSecOps](../13-devsecops/README.md), [security scanning](../13-devsecops/security-scanning.md), [supply chain](../13-devsecops/supply-chain-security.md) |
 | `.trivyignore` | [Risk acceptances](../10-cybersecurity/risk-acceptances.md) |
 | `docker/` | [Backend: run locally](../03-backend/README.md#run-locally) |
-| `design/`, `marketing/` | [Design and branding](../20-design-and-branding/README.md) |
+| `design/mobile-app`, `driver_health_app/lib/core/theme` | [Design and branding](../20-design-and-branding/README.md) |
 | Any new risk, control or decision | [Risk register](../10-cybersecurity/risk-register.md), [controls matrix](../10-cybersecurity/security-controls-matrix.md), [ADRs](../18-architecture-decisions/README.md) |

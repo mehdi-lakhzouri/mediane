@@ -39,7 +39,7 @@ firmware/              ESP32 sketches: sensor and gateway ECU, drive ECU, bench 
 deploy/                Production Compose files, Caddy, deploy.sh, SIEM overlay, Wazuh rules
 observability/         Prometheus, Alertmanager, Loki, Alloy and Grafana configuration
 docker/                Local PostgreSQL, Redis, Mailpit and observability
-design/, marketing/    Brand assets, mockups, promotional material
+design/mobile-app/     Mobile mockups (the rest of design/ and marketing/ is local only)
 docs/                  Engineering documentation
 ```
 
