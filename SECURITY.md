@@ -1,25 +1,34 @@
 # Security policy
 
-CabinGuard handles driver health and safety data. We take every report seriously.
+Mediane handles driver health and safety data. We take every report seriously.
 
 ## Reporting a vulnerability
 
-**Do not open a public issue.** Report it privately through GitHub:
-**Security > Report a vulnerability** on this repository (private vulnerability reporting).
+**Do not open a public issue.** Report it privately through GitHub: **Security > Report a
+vulnerability** on this repository (private vulnerability reporting).
 
 Please include:
 
-- the affected component (backend API, web console, mobile app, infrastructure) and version or commit;
-- steps to reproduce, and the impact you observed;
-- any proof of concept, kept to the minimum needed to show the issue.
+- the affected component (backend API, web console, mobile app, cabin unit, firmware, infrastructure)
+  and the version or commit;
+- steps to reproduce and the impact you observed;
+- a proof of concept kept to the minimum needed to show the issue.
 
-We acknowledge reports within 3 business days and keep you informed until a fix ships. Please give us a reasonable time to fix the issue before any public disclosure; we will credit you unless you prefer otherwise.
+We acknowledge reports within 3 business days and keep you informed until a fix ships. Please give us
+reasonable time to fix the issue before any public disclosure; we credit reporters unless they prefer
+otherwise.
 
 ## Scope
 
-In scope: the code in this repository and the container images published from it (`ghcr.io/mehdi-lakhzouri/cabinguard-*`).
+In scope: the code in this repository and the container images published from it
+(`ghcr.io/<owner>/cabinguard-*`).
 
-Out of scope: denial of service by volume, social engineering, findings that need a compromised device or account, and reports from automated scanners without a demonstrated impact.
+Out of scope: denial of service by volume, social engineering, findings that need an already
+compromised device or account, and automated scanner output without a demonstrated impact. Known
+risks are listed in the [risk register](docs/10-cybersecurity/risk-register.md); reports that add
+impact to them are welcome.
+
+Never test against real drivers' data, real emergency contacts or a moving vehicle.
 
 ## Supported versions
 
@@ -27,12 +36,14 @@ Only the latest commit on `main` and the latest published images receive securit
 
 ## Verifying our images
 
-Published images carry an SPDX SBOM and build provenance. Once the repository is public they are also signed with Sigstore (keyless) and attested by GitHub:
+Published images carry an SPDX SBOM and build provenance, are signed with Sigstore cosign (keyless)
+and attested by GitHub:
 
 ```bash
-cosign verify ghcr.io/mehdi-lakhzouri/cabinguard-backend@sha256:<digest> \
-  --certificate-identity-regexp '^https://github.com/mehdi-lakhzouri/mediane/' \
+cosign verify ghcr.io/<owner>/cabinguard-backend@sha256:<digest> \
+  --certificate-identity-regexp '^https://github.com/<owner>/<repository>/' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
-gh attestation verify oci://ghcr.io/mehdi-lakhzouri/cabinguard-backend@sha256:<digest> \
-  -R mehdi-lakhzouri/mediane
+gh attestation verify oci://ghcr.io/<owner>/cabinguard-backend@sha256:<digest> -R <owner>/<repository>
 ```
+
+See [supply chain security](docs/13-devsecops/supply-chain-security.md).
