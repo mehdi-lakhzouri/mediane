@@ -121,6 +121,9 @@ export const labelMessages = defineMessages({
       CAR_COMMAND_DELIVERED: "Car command delivered",
       CAR_PULL_OVER_REPORTED: "Car pull-over reported",
       ANNOUNCEMENT_SENT: "Announcement sent",
+      PUSH_INSTALLATION_REGISTERED: "Push notifications registered",
+      PUSH_INSTALLATION_REVOKED: "Push notifications revoked",
+      PUSH_INSTALLATION_REASSIGNED: "Push device moved between accounts",
     },
   },
   fr: {
@@ -230,6 +233,9 @@ export const labelMessages = defineMessages({
       CAR_COMMAND_DELIVERED: "Commande voiture reçue",
       CAR_PULL_OVER_REPORTED: "Rangement d'urgence signalé",
       ANNOUNCEMENT_SENT: "Annonce envoyée",
+      PUSH_INSTALLATION_REGISTERED: "Notifications push activées",
+      PUSH_INSTALLATION_REVOKED: "Notifications push révoquées",
+      PUSH_INSTALLATION_REASSIGNED: "Appareil push changé de compte",
     },
   },
 });

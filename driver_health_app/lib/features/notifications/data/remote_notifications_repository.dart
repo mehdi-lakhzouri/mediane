@@ -32,6 +32,15 @@ class RemoteNotificationsRepository {
     );
   }
 
+  /// One of my notifications, e.g. to open a push reference. Another
+  /// account's (or a missing) id fails with not-found.
+  Future<AppNotification> get(String notificationId) async {
+    final response = await _dio.get<Object?>(
+      'notifications/${Uri.encodeComponent(notificationId)}',
+    );
+    return notification(ApiEnvelope.data(response.data));
+  }
+
   Future<void> markRead(String notificationId) async {
     final response = await _dio.post<Object?>(
       'notifications/${Uri.encodeComponent(notificationId)}/read',

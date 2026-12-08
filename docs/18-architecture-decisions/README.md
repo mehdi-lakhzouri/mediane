@@ -23,7 +23,7 @@ evidence. A decision that changes later gets a new record that supersedes the ol
 | [ADR-0004](ADR-0004-hmac-device-authentication.md) | HMAC request signatures for cabin units | Accepted | 2026-10-03 |
 | [ADR-0005](ADR-0005-server-decided-severity-and-non-actionable-replay.md) | Severity decided by the server; replayed detections never open incidents | Accepted | 2026-11-16 |
 | [ADR-0006](ADR-0006-emergency-dispatch-outbox-with-lease.md) | Emergency dispatch through an outbox with a lease | Accepted | 2026-10-03 |
-| [ADR-0007](ADR-0007-polling-instead-of-push.md) | Polling instead of push notifications | Accepted | 2026-12-03 |
+| [ADR-0007](ADR-0007-polling-instead-of-push.md) | Polling instead of push notifications | Accepted, partly superseded by FCM (2026-12-08) | 2026-12-03 |
 | [ADR-0008](ADR-0008-api-on-vps-console-on-vercel.md) | API on a VPS, console on Vercel with a same-origin rewrite | Accepted | 2026-11-17 |
 | [ADR-0009](ADR-0009-car-link-through-the-gateway-ecu.md) | Robot car linked through the gateway ECU with a derived key | Accepted | 2026-12-03 |
 | [ADR-0010](ADR-0010-structured-security-event-log.md) | Structured security event log for the SIEM | Accepted | 2026-12-05 |

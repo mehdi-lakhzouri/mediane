@@ -352,6 +352,51 @@ export class EnvironmentVariables {
   TEXTBEE_API_URL = 'https://api.textbee.dev';
 
   /**
+   * Push notifications through Firebase Cloud Messaging (feature flag).
+   * false = the in-app center, SMS and e-mail work exactly as before and no
+   * Firebase call is ever made. Always off in tests.
+   */
+  @Transform(toBool)
+  @IsBoolean()
+  PUSH_FCM_ENABLED = false;
+
+  /** Firebase project that owns the Android app (e.g. `mediane-mobile`). */
+  @Transform(blankToUndefined)
+  @IsOptional()
+  @Matches(/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/, {
+    message: 'FIREBASE_PROJECT_ID must be a Firebase project id',
+  })
+  FIREBASE_PROJECT_ID?: string;
+
+  /**
+   * Google Application Default Credentials file of the dedicated FCM service
+   * identity: a read-only mounted Docker secret (service account key), or,
+   * preferably, a workload identity federation configuration that issues
+   * short-lived tokens. Read by firebase-admin itself; never logged.
+   */
+  @Transform(blankToUndefined)
+  @IsOptional()
+  @IsString()
+  @Matches(/^(?:\/|[A-Za-z]:[\\/])/, {
+    message: 'GOOGLE_APPLICATION_CREDENTIALS must be an absolute path',
+  })
+  GOOGLE_APPLICATION_CREDENTIALS?: string;
+
+  /**
+   * AES-256-GCM key for push identifiers at rest (32 bytes, base64).
+   * Optional: when absent, a separate key is derived from MFA_ENCRYPTION_KEY
+   * with HKDF. Changing it orphans stored identifiers: phones register again
+   * at their next start.
+   */
+  @Transform(blankToUndefined)
+  @IsOptional()
+  @Matches(/^[A-Za-z0-9+/_-]{43}=?$/, {
+    message:
+      'PUSH_IDENTIFIER_ENCRYPTION_KEY must be 32 random bytes encoded in base64',
+  })
+  PUSH_IDENTIFIER_ENCRYPTION_KEY?: string;
+
+  /**
    * Where uploaded files (driver avatars) live: `local` = a folder on this
    * server (development only), `s3` = any S3-compatible bucket (production).
    */
@@ -501,6 +546,26 @@ function crossFieldErrors(env: EnvironmentVariables): string[] {
   if (env.METRICS_ENABLED && env.METRICS_PORT === env.PORT) {
     // The API port is public behind the proxy; metrics must never share it.
     errors.push('METRICS_PORT must differ from PORT');
+  }
+  if (env.PUSH_FCM_ENABLED && !env.FIREBASE_PROJECT_ID) {
+    errors.push('PUSH_FCM_ENABLED=true needs FIREBASE_PROJECT_ID');
+  }
+  if (
+    env.PUSH_FCM_ENABLED &&
+    env.NODE_ENV === NodeEnv.Production &&
+    !env.GOOGLE_APPLICATION_CREDENTIALS
+  ) {
+    errors.push(
+      'PUSH_FCM_ENABLED=true in production needs GOOGLE_APPLICATION_CREDENTIALS',
+    );
+  }
+  if (
+    env.PUSH_IDENTIFIER_ENCRYPTION_KEY !== undefined &&
+    Buffer.from(env.PUSH_IDENTIFIER_ENCRYPTION_KEY, 'base64').length !== 32
+  ) {
+    errors.push(
+      'PUSH_IDENTIFIER_ENCRYPTION_KEY must decode to exactly 32 bytes',
+    );
   }
   if (env.TEXTBEE_DEVICE_ID && !env.TEXTBEE_API_KEY) {
     errors.push('TEXTBEE_DEVICE_ID needs TEXTBEE_API_KEY');

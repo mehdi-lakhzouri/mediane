@@ -22,7 +22,7 @@ Toute règle doit aussi tester `schema` = `mediane.security/1` (voir `samples/ne
 Jamais présents : corps de requête, query string, en-têtes, cookies, jetons, e-mails, noms,
 numéros de série, coordonnées GPS, constantes vitales.
 
-## Actions (74)
+## Actions (79)
 
 | event.action | outcome | severity | niveau | event.reason émis | échantillons | détection attendue |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -63,7 +63,7 @@ numéros de série, coordonnées GPS, constantes vitales.
 | `family.family_sharing_updated` | success | low | 5 | — | — |  |
 | `http.access_denied` | failure | low | 5 | code 403 de l'erreur (forbidden, not_a_driver, family_owner_only, mfa_required…) | http.jsonl#1 | ≥ 10 en 300 s par actor.id → 10 (énumération) |
 | `http.csrf_rejected` | failure | medium | 8 | csrf_validation_failed | http.jsonl#2 |  |
-| `http.rate_limited` | failure | low | 5 | rate_limited | http.jsonl#3, http.jsonl#4 |  |
+| `http.rate_limited` | failure | low | 5 | rate_limited | http.jsonl#3, http.jsonl#4, push.jsonl#10 |  |
 | `iot.address_locked_out` | failure | medium | 8 | — | iot.jsonl#7 |  |
 | `iot.auth_failed` | failure | medium | 8 | malformed, stale_timestamp, unknown_device, secret_unreadable, invalid_signature | iot.jsonl#1, iot.jsonl#2, iot.jsonl#3, iot.jsonl#4 | corrélation IoT : ≥ 10 en 60 s par source.ip → 10 |
 | `iot.insecure_transport` | failure | medium | 8 | — | iot.jsonl#6 |  |
@@ -74,6 +74,8 @@ numéros de série, coordonnées GPS, constantes vitales.
 | `privacy.medical_data_purged` | success | info | 3 | — | privacy.jsonl#9 | preuve de rétention (3) |
 | `privacy.medical_data_read` | success/failure | info | 3 ; échec ≥ 5 | code de l'erreur en échec (incident_not_found, not_found, forbidden, validation_failed…) | privacy.jsonl#1, privacy.jsonl#2, privacy.jsonl#3, privacy.jsonl#4, privacy.jsonl#5, privacy.jsonl#6, negative.jsonl#1 (négatif) | succès self/family : 3 ; scope admin : 5 ; échec ≥ 5 en 300 s par actor.id → 10 (IDOR) ; count ≥ 100 → 10 |
 | `privacy.medical_data_written` | success/failure | info | 3 ; échec ≥ 5 | code de l'erreur en échec (incident_not_found, not_found, forbidden, validation_failed…) | privacy.jsonl#7, privacy.jsonl#8 | traçabilité (3) ; échec : 5 |
+| `push.reference_denied` | failure | low | 5 | — | push.jsonl#5, push.jsonl#6, push.jsonl#7, push.jsonl#8, push.jsonl#9 |  |
+| `push.registration_limited` | failure | medium | 8 | — | push.jsonl#4 |  |
 | `safety.announcement_sent` | success | info | 3 | — | — |  |
 | `safety.car_command_delivered` | success | info | 3 | — | — |  |
 | `safety.car_command_queued` | success | medium | 8 | — | — |  |
@@ -97,6 +99,9 @@ numéros de série, coordonnées GPS, constantes vitales.
 | `security.password_changed` | success/failure | low | 5 | invalid_current_password (outcome failure only) | iam.jsonl#10 |  |
 | `security.password_reset_completed` | success | low | 5 | — | — |  |
 | `security.password_reset_requested` | success | info | 3 | — | — |  |
+| `security.push_installation_reassigned` | success | medium | 8 | — | push.jsonl#2 |  |
+| `security.push_installation_registered` | success | info | 3 | — | push.jsonl#1 |  |
+| `security.push_installation_revoked` | success | info | 3 | — | push.jsonl#3 |  |
 | `security.refresh_token_reuse_detected` | failure | high | 12 | — | iam.jsonl#7 | vol de session probable |
 | `security.session_revoked` | success | info | 3 | logout, revoked_from_another_device | — |  |
 | `system.admin_bootstrapped` | success | high | 12 | — | iam.jsonl#13 | administrateur créé hors interface |

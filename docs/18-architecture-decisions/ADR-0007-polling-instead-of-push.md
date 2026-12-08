@@ -13,7 +13,7 @@ classification: public-sanitized
 
 | Status | Decided | Evidence |
 | --- | --- | --- |
-| Accepted | 2026-12-03 (Firebase declined) | `driver_health_app` providers; [mobile app](../06-mobile/README.md#data-refresh) |
+| Accepted, partly superseded on 2026-12-08 | 2026-12-03 (Firebase declined) | `driver_health_app` providers; [mobile app](../06-mobile/README.md#data-refresh) |
 
 ## Context
 
@@ -22,6 +22,12 @@ Push notifications need Firebase (FCM) or APNs credentials, a token lifecycle an
 ## Decision
 
 The app polls: active incident every 2 s, remote car state every 2 s, home dashboard every 15 s (5 s during an incident). No push provider is integrated.
+
+## Update (2026-12-08)
+
+Firebase Cloud Messaging was added as a supplementary background channel: the push carries no
+health or incident data (category and opaque id only), and the app keeps polling while it is open.
+See [Firebase integration](../FIREBASE_INTEGRATION.md).
 
 ## Consequences
 

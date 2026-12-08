@@ -4,7 +4,7 @@ document_id: MED-MOB-001
 last_reviewed: 2026-12-06
 verified_against_commit: 741523d
 implementation_status: implemented (Android released; iOS not distributed)
-deployment_status: production (APK 1.2.0 via GitHub Release)
+deployment_status: production (APK 1.3.0 via GitHub Release)
 validation_scope: source code; CI format, analyze and 162 tests
 classification: public-sanitized
 ---
@@ -12,7 +12,7 @@ classification: public-sanitized
 # Driver mobile app (Flutter)
 
 `driver_health_app` is the drivers' client: onboarding, safety status and incidents, SOS, family,
-robot car, notifications and account security. Package ID `com.cabinguard.mobile`, version 1.2.0+3.
+robot car, notifications and account security. Package ID `com.cabinguard.mobile`, version 1.3.0+4.
 
 ## Stack
 
@@ -47,7 +47,9 @@ for: `startup`, `auth`, `account_activation`, `password_recovery`, `driver_profi
 
 ## Data refresh
 
-The app polls the API; there are no push notifications (Firebase was declined on 2026-12-03).
+The app polls the API while it is open. Since 1.3.0, Firebase Cloud Messaging tells it about new
+notifications in the background; the push carries only a category and an opaque id, and the app
+reads the content from the API ([Firebase integration](../FIREBASE_INTEGRATION.md)).
 
 | Data | Interval |
 | --- | --- |
@@ -69,7 +71,7 @@ The app polls the API; there are no push notifications (Firebase was declined on
 
 ## Android permissions
 
-`INTERNET`, `CAMERA` (QR codes, profile photo), `USE_BIOMETRIC`, `BLUETOOTH_SCAN` with
+`INTERNET`, `POST_NOTIFICATIONS` (asked after sign-in, Android 13+), `CAMERA` (QR codes, profile photo), `USE_BIOMETRIC`, `BLUETOOTH_SCAN` with
 `neverForLocation`, `BLUETOOTH_CONNECT`; legacy Bluetooth and location permissions are limited to
 Android 11 and below (`maxSdkVersion="30"`).
 

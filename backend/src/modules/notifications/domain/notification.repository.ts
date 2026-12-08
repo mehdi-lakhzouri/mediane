@@ -5,6 +5,11 @@ import type {
   NotificationRecord,
 } from './notification';
 
+export type CreatedNotification = Pick<
+  NotificationRecord,
+  'id' | 'userId' | 'category' | 'critical'
+>;
+
 export interface NotificationFilter {
   page: number;
   pageSize: number;
@@ -14,9 +19,16 @@ export interface NotificationFilter {
 
 /** Port. Reads and writes are always scoped to the owning user. */
 export abstract class NotificationRepository {
+  /** @returns the created rows, in input order (push needs their ids). */
   abstract createMany(
     entries: readonly (ComposedNotification & { userId: string })[],
-  ): Promise<number>;
+  ): Promise<CreatedNotification[]>;
+
+  /** One notification of this user; null when absent or someone else's. */
+  abstract findOwned(
+    userId: string,
+    notificationId: string,
+  ): Promise<NotificationRecord | null>;
 
   /** Newest first. */
   abstract list(

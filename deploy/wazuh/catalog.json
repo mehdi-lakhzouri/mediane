@@ -487,6 +487,26 @@
       "description": "Medical data created or changed (device events, SOS, acknowledgement, profile)."
     },
     {
+      "action": "push.reference_denied",
+      "category": "push",
+      "severity": "low",
+      "source": "edge",
+      "outcomes": [
+        "failure"
+      ],
+      "description": "A push reference (notification id) opened by an account that does not own it (404)."
+    },
+    {
+      "action": "push.registration_limited",
+      "category": "push",
+      "severity": "medium",
+      "source": "edge",
+      "outcomes": [
+        "failure"
+      ],
+      "description": "Push registration refused: the account registered too many new push addresses in 24 hours."
+    },
+    {
       "action": "safety.announcement_sent",
       "category": "safety",
       "severity": "info",
@@ -716,6 +736,36 @@
         "success"
       ],
       "description": "Audit trail: PASSWORD_RESET_REQUESTED."
+    },
+    {
+      "action": "security.push_installation_reassigned",
+      "category": "security",
+      "severity": "medium",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: PUSH_INSTALLATION_REASSIGNED."
+    },
+    {
+      "action": "security.push_installation_registered",
+      "category": "security",
+      "severity": "info",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: PUSH_INSTALLATION_REGISTERED."
+    },
+    {
+      "action": "security.push_installation_revoked",
+      "category": "security",
+      "severity": "info",
+      "source": "audit",
+      "outcomes": [
+        "success"
+      ],
+      "description": "Audit trail: PUSH_INSTALLATION_REVOKED."
     },
     {
       "action": "security.refresh_token_reuse_detected",
@@ -1196,15 +1246,39 @@
       ]
     },
     {
+      "reason": "provider_rejected",
+      "sources": [
+        "PushRevocationReason (modules/notifications/domain/push-installation.ts)"
+      ]
+    },
+    {
+      "reason": "push_registration_limit",
+      "sources": [
+        "error code"
+      ]
+    },
+    {
       "reason": "rate_limited",
       "sources": [
         "error code"
       ]
     },
     {
+      "reason": "reassigned",
+      "sources": [
+        "PushRevocationReason (modules/notifications/domain/push-installation.ts)"
+      ]
+    },
+    {
       "reason": "removed",
       "sources": [
         "DetachReason (modules/families/application/families.service.ts)"
+      ]
+    },
+    {
+      "reason": "replaced",
+      "sources": [
+        "PushRevocationReason (modules/notifications/domain/push-installation.ts)"
       ]
     },
     {
@@ -1232,6 +1306,12 @@
       ]
     },
     {
+      "reason": "session_ended",
+      "sources": [
+        "PushRevocationReason (modules/notifications/domain/push-installation.ts)"
+      ]
+    },
+    {
       "reason": "session_invalid",
       "sources": [
         "error code"
@@ -1247,6 +1327,12 @@
       "reason": "session_not_found",
       "sources": [
         "error code"
+      ]
+    },
+    {
+      "reason": "signed_out",
+      "sources": [
+        "PushRevocationReason (modules/notifications/domain/push-installation.ts)"
       ]
     },
     {

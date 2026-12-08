@@ -27,6 +27,7 @@ Documents marked *generated* are rebuilt by a tool and checked in CI.
 | `frontend/apps/web` | [Web console](../05-frontend/README.md) |
 | `driver_health_app` | [Driver app](../06-mobile/README.md), [mobile release](../17-operations/mobile-release.md), [design](../20-design-and-branding/README.md) |
 | `AI module/dashboard_ai_models` | [AI module](../08-ai/README.md), [model validation](../08-ai/model-validation.md), [model export](../08-ai/model-export-from-notebooks.md) |
+| `backend/src/modules/notifications/` (push), `driver_health_app/lib/features/notifications/push/`, `deploy/compose.push.yaml` | [Firebase integration](../FIREBASE_INTEGRATION.md) |
 | `deploy/compose.prod.yaml`, `deploy/Caddyfile`, `deploy/deploy.sh` | [Deployment runbook](../17-operations/deployment-runbook.md), [infrastructure](../12-infrastructure/README.md) |
 | `deploy/compose.observability.yaml`, `observability/` | [Observability](../14-observability/README.md), [metrics and alerts](../14-observability/metrics-and-alerts.md), [Loki and Alloy](../14-observability/loki-and-alloy.md) |
 | `deploy/compose.siem.yaml`, `deploy/siem/`, `deploy/wazuh/` | [SIEM and SOC](../15-siem-and-soc/README.md), [SIEM deployment](../17-operations/siem-deployment-and-rollback.md); rules and tests *generated* (`npm run siem:artifacts` in `backend/`), catalogue from the SOC export (`docs/tools/generate-wazuh-rule-catalog.mjs`) |

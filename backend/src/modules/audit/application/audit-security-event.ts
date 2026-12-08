@@ -72,6 +72,10 @@ export const AUDIT_EVENT_SEVERITY: Record<AuditAction, SecuritySeverity> = {
   CAR_COMMAND_DELIVERED: 'info',
   CAR_PULL_OVER_REPORTED: 'medium',
   ANNOUNCEMENT_SENT: 'info',
+  PUSH_INSTALLATION_REGISTERED: 'info',
+  PUSH_INSTALLATION_REVOKED: 'info',
+  // A phone's push address moved from one account to another.
+  PUSH_INSTALLATION_REASSIGNED: 'medium',
 };
 
 /**

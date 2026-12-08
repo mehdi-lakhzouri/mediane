@@ -1,5 +1,6 @@
 import 'package:driver_health_app/app/router/app_router.dart';
 import 'package:driver_health_app/core/theme/app_theme.dart';
+import 'package:driver_health_app/features/notifications/push/push_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +11,8 @@ class CabinGuardApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(appRouterProvider);
+    // Starts push (registration, foreground display, taps) when available.
+    ref.watch(pushNotificationsProvider);
 
     return MaterialApp.router(
       title: 'Mediane',

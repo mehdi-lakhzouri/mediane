@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { ClientContext } from '../../../common/application/client-context';
+import { UnitOfWork } from '../../../common/application/unit-of-work';
 import { AuditService } from '../../audit/application/audit.service';
-import { lockScreenPreview } from '../domain/lock-screen-preview';
 import {
   type NotificationPreferences,
   NotificationPolicy,
@@ -16,20 +16,22 @@ import {
   type NotificationFilter,
   NotificationRepository,
 } from '../domain/notification.repository';
-import { PushGateway } from '../domain/push-gateway';
+import { PushDispatcher } from './push-dispatcher';
 
 /**
  * The single way features tell users something. Applies each recipient's
- * mute settings, stores the entry in their center, and hands a lock-screen
- * safe preview to push. Called inside the caller's transaction when there
- * is one, so a notification exists only if what it reports happened.
+ * mute settings and stores the entry in their center. Called inside the
+ * caller's transaction when there is one, so a notification exists only if
+ * what it reports happened; push is queued only once that transaction has
+ * committed, and never makes `notify` wait for or fail on Firebase.
  */
 @Injectable()
 export class NotificationsService {
   constructor(
     private readonly notifications: NotificationRepository,
-    private readonly push: PushGateway,
+    private readonly push: PushDispatcher,
     private readonly audit: AuditService,
+    private readonly unitOfWork: UnitOfWork,
   ) {}
 
   /** @returns how many recipients will see it. */
@@ -49,18 +51,17 @@ export class NotificationsService {
     );
     if (delivered.length === 0) return 0;
 
-    await this.notifications.createMany(
+    const created = await this.notifications.createMany(
       delivered.map((userId) => ({ ...composed, userId })),
     );
-    await Promise.all(
-      delivered.map((userId) =>
-        this.push.send(
-          userId,
-          lockScreenPreview(composed, preferences.get(userId)!),
-          { link: composed.link },
-        ),
-      ),
-    );
+    if (this.push.enabled) {
+      const jobs = created.map((notification) => ({
+        userId: notification.userId,
+        notification,
+      }));
+      // Dropped if the transaction rolls back: no push for what did not happen.
+      this.unitOfWork.afterCommit(() => this.push.enqueue(jobs));
+    }
     return delivered.length;
   }
 
@@ -69,6 +70,19 @@ export class NotificationsService {
     filter: NotificationFilter,
   ): Promise<{ items: NotificationRecord[]; totalItems: number }> {
     return this.notifications.list(userId, filter);
+  }
+
+  /**
+   * Resolves a push reference. Only the owner gets it: any other account
+   * (or an id that never existed) gets the same not-found answer.
+   */
+  async get(
+    userId: string,
+    notificationId: string,
+  ): Promise<NotificationRecord> {
+    const found = await this.notifications.findOwned(userId, notificationId);
+    if (!found) throw new NotificationNotFoundError();
+    return found;
   }
 
   unreadCount(userId: string): Promise<number> {

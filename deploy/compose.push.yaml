@@ -1,0 +1,22 @@
+# Firebase Cloud Messaging for the API, layered on compose.prod.yaml by
+# deploy.sh when PUSH_FCM_ENABLED=true in deploy/.env.
+#
+# The service-account key of the dedicated FCM sender identity (role
+# "Firebase Cloud Messaging API Admin" only) stays on the host, outside Git:
+#
+#   /etc/mediane/firebase/fcm-sender.json   owner root:65532, mode 0440
+#
+# It is mounted read-only and read through Application Default Credentials.
+# No port is opened: the API calls fcm.googleapis.com over HTTPS (egress).
+# Rollback: PUSH_FCM_ENABLED=false and rerun deploy.sh; the overlay drops out.
+
+services:
+  api:
+    environment:
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/fcm-sender.json
+    volumes:
+      - type: bind
+        source: /etc/mediane/firebase/fcm-sender.json
+        target: /run/secrets/fcm-sender.json
+        read_only: true
+        bind: { create_host_path: false }

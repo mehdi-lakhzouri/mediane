@@ -36,6 +36,7 @@ defaults only**.
 | Rate limiting | `THROTTLE_DEFAULT_TTL_SECONDS` (60), `THROTTLE_DEFAULT_LIMIT` (100) |
 | Observability | `METRICS_ENABLED` (true), `METRICS_HOST` (127.0.0.1), `METRICS_PORT` (9464, must differ from `PORT`) |
 | Security log | `SECURITY_LOG_FILE` (set by the SIEM overlay) |
+| Push notifications | `PUSH_FCM_ENABLED` (false), `FIREBASE_PROJECT_ID` (required when enabled), `GOOGLE_APPLICATION_CREDENTIALS` (absolute path; required when enabled in production, set by `compose.push.yaml`), `PUSH_IDENTIFIER_ENCRYPTION_KEY` (32 bytes; derived from the MFA key when absent). See [Firebase integration](../FIREBASE_INTEGRATION.md) |
 
 ## Production guard
 
@@ -49,7 +50,7 @@ With `NODE_ENV=production` the API also requires:
 
 Cross-checks in every environment: idle session lifetimes ≤ absolute lifetime; distinct JWT and token
 hash secrets; 32-byte encryption keys; `TEXTBEE_DEVICE_ID` needs `TEXTBEE_API_KEY`; S3 settings
-complete when S3 is selected. Tests: `env.validation.spec.ts`.
+complete when S3 is selected; push enabled needs `FIREBASE_PROJECT_ID`, and in production a credential path. Tests: `env.validation.spec.ts`.
 
 ## Secrets in production
 

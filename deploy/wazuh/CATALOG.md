@@ -7,7 +7,7 @@ Le test `siem-artifacts.e2e-spec.ts` échoue si ce fichier ne correspond plus au
 
 `info`, `low`, `medium`, `high`, `critical`. Un échec `privacy.*` n'est jamais sous `low`.
 
-## event.action (74)
+## event.action (79)
 
 | action | category | severity | source | outcome | description |
 | --- | --- | --- | --- | --- | --- |
@@ -59,6 +59,8 @@ Le test `siem-artifacts.e2e-spec.ts` échoue si ce fichier ne correspond plus au
 | `privacy.medical_data_purged` | privacy | info | privacy | success | Retention job removed expired medical data (data.count rows). |
 | `privacy.medical_data_read` | privacy | info | privacy | success, failure | Medical or personal data read through the API. outcome=failure for a refused/failed attempt (404 on a foreign id…). |
 | `privacy.medical_data_written` | privacy | info | privacy | success, failure | Medical data created or changed (device events, SOS, acknowledgement, profile). |
+| `push.reference_denied` | push | low | edge | failure | A push reference (notification id) opened by an account that does not own it (404). |
+| `push.registration_limited` | push | medium | edge | failure | Push registration refused: the account registered too many new push addresses in 24 hours. |
 | `safety.announcement_sent` | safety | info | audit | success | Audit trail: ANNOUNCEMENT_SENT. |
 | `safety.car_command_delivered` | safety | info | audit | success | Audit trail: CAR_COMMAND_DELIVERED. |
 | `safety.car_command_queued` | safety | medium | audit | success | Audit trail: CAR_COMMAND_QUEUED. |
@@ -82,11 +84,14 @@ Le test `siem-artifacts.e2e-spec.ts` échoue si ce fichier ne correspond plus au
 | `security.password_changed` | security | low | audit | success, failure | Audit trail: PASSWORD_CHANGED. |
 | `security.password_reset_completed` | security | low | audit | success | Audit trail: PASSWORD_RESET_COMPLETED. |
 | `security.password_reset_requested` | security | info | audit | success | Audit trail: PASSWORD_RESET_REQUESTED. |
+| `security.push_installation_reassigned` | security | medium | audit | success | Audit trail: PUSH_INSTALLATION_REASSIGNED. |
+| `security.push_installation_registered` | security | info | audit | success | Audit trail: PUSH_INSTALLATION_REGISTERED. |
+| `security.push_installation_revoked` | security | info | audit | success | Audit trail: PUSH_INSTALLATION_REVOKED. |
 | `security.refresh_token_reuse_detected` | security | high | audit | failure | Audit trail: REFRESH_TOKEN_REUSE_DETECTED. |
 | `security.session_revoked` | security | info | audit | success | Audit trail: SESSION_REVOKED. |
 | `system.admin_bootstrapped` | system | high | audit | success | Audit trail: ADMIN_BOOTSTRAPPED. |
 
-## event.reason (99)
+## event.reason (105)
 
 Toujours en minuscules. Toute autre valeur est écrite `unspecified`.
 
@@ -165,15 +170,21 @@ Toujours en minuscules. Toute autre valeur est écrite `unspecified`.
 | `password_unchanged` | error code |
 | `payload_too_large` | error code |
 | `profile_invalid` | error code |
+| `provider_rejected` | PushRevocationReason (modules/notifications/domain/push-installation.ts) |
+| `push_registration_limit` | error code |
 | `rate_limited` | error code |
+| `reassigned` | PushRevocationReason (modules/notifications/domain/push-installation.ts) |
 | `removed` | DetachReason (modules/families/application/families.service.ts) |
+| `replaced` | PushRevocationReason (modules/notifications/domain/push-installation.ts) |
 | `request_error` | error code |
 | `revoked_from_another_device` | audit metadata (modules/sessions/application/sessions.service.ts) |
 | `secret_unreadable` | DeviceAuthFailureReason (infrastructure/observability/app-metrics.ts) |
 | `service_unavailable` | error code |
+| `session_ended` | PushRevocationReason (modules/notifications/domain/push-installation.ts) |
 | `session_invalid` | error code |
 | `session_is_current` | error code |
 | `session_not_found` | error code |
+| `signed_out` | PushRevocationReason (modules/notifications/domain/push-installation.ts) |
 | `sos` | audit metadata (modules/safety/application/event-ingestion.service.ts) |
 | `stale_timestamp` | DeviceAuthFailureReason (infrastructure/observability/app-metrics.ts) |
 | `temporary_password_expired` | LoginFailureReason (modules/auth/application/auth.service.ts); error code |

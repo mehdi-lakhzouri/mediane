@@ -75,6 +75,10 @@ cookie restriction.
    are up; `_prisma_migrations` lists the expected migration.
 8. **Watch** for 15 minutes: health checks, 5xx rate, `SecurityEventsDropped`.
 
+With `PUSH_FCM_ENABLED=true`, `deploy.sh` also layers `compose.push.yaml`, which mounts the FCM sender
+key read-only from `/etc/mediane/firebase/fcm-sender.json`; it stops before deploying when the file
+or `FIREBASE_PROJECT_ID` is missing ([Firebase integration](../FIREBASE_INTEGRATION.md)).
+
 `deploy.sh` does not reload Caddy for a Caddyfile-only change: run `caddy validate` then
 `caddy reload` inside the Caddy container. It does not deploy the console and has no automatic
 database rollback.
@@ -92,6 +96,7 @@ and no 5xx.
 | Regression in the release | Set `BACKEND_IMAGE` and `MIGRATE_IMAGE` back to the noted digests, run `deploy.sh` | Does not undo a database migration or data written since |
 | Faulty migration | Restore from the database provider's backup, then deploy the previous images | Data written after the backup is lost; plan a maintenance window |
 | SIEM-related problem | See [siem-deployment-and-rollback.md](siem-deployment-and-rollback.md) | — |
+| Push notifications misbehave | `PUSH_FCM_ENABLED=false` in `deploy/.env`, run `deploy.sh` ([Firebase integration](../FIREBASE_INTEGRATION.md#deployment)) | Registrations are still stored; nothing is sent |
 
 Migrations are forward-only (Prisma). A release that adds a migration must be backward compatible
 with the previous image when an image rollback is expected.

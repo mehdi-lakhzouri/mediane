@@ -50,7 +50,24 @@ class SessionManager extends ChangeNotifier {
   /// afterwards cannot resurrect a discarded session.
   int _generation = 0;
 
+  /// Work to finish while the session is still valid, before a sign-out the
+  /// driver asked for (e.g. withdrawing this phone from push). Each hook is
+  /// bounded by [signOutHookTimeout] and its failure is ignored: signing out
+  /// never waits on the network for long and never fails.
+  final List<Future<void> Function()> _signOutHooks = [];
+
+  static const signOutHookTimeout = Duration(seconds: 3);
+
   AuthState get state => _state;
+
+  /// Changes each time a session starts or ends (not on token rotation):
+  /// a new value means a new server session, e.g. after a password change.
+  int get sessionEpoch => _generation;
+
+  void addSignOutHook(Future<void> Function() hook) => _signOutHooks.add(hook);
+
+  void removeSignOutHook(Future<void> Function() hook) =>
+      _signOutHooks.remove(hook);
 
   String? get accessToken => _tokens?.accessToken;
 
@@ -138,6 +155,13 @@ class SessionManager extends ChangeNotifier {
 
   /// Signs out locally at once, then revokes the device session best-effort.
   Future<void> signOut() async {
+    for (final hook in List.of(_signOutHooks)) {
+      try {
+        await hook().timeout(signOutHookTimeout);
+      } on Object {
+        // Best effort: the server also stops using the session once revoked.
+      }
+    }
     final tokens = _tokens;
     await endSession(reason: SignOutReason.userInitiated);
     if (tokens == null) return;

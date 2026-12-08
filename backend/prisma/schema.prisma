@@ -147,6 +147,7 @@ model User {
   incidents           Incident[]
   notifications       UserNotification[]
   notificationPrefs   NotificationPreference?
+  pushInstallations   PushInstallation[]
 
   @@index([role, status, deletedAt])
   @@index([deletedAt])
@@ -240,7 +241,8 @@ model RefreshSession {
   createdAt         DateTime                 @default(now())
   updatedAt         DateTime                 @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pushInstallations PushInstallation[]
 
   @@index([userId, revokedAt])
   @@index([expiresAt])
@@ -756,4 +758,76 @@ model NotificationPreference {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("notification_preferences")
+}
+
+// ---------------------------------------------------------------- push (FCM)
+
+/// How Firebase Cloud Messaging addresses an app installation. Registration
+/// tokens are deprecated by Firebase in favour of installation ids (FIDs);
+/// both are accepted so the app can move to FIDs without a migration.
+enum PushIdentifierKind {
+  REGISTRATION_TOKEN
+  INSTALLATION_ID
+}
+
+enum PushPlatform {
+  ANDROID
+}
+
+enum PushInstallationStatus {
+  /// Receives pushes while its session is active.
+  ACTIVE
+  /// Withdrawn by the app (sign-out), replaced, or moved to another account.
+  REVOKED
+  /// FCM reported the identifier unknown or malformed: never used again.
+  INVALID
+}
+
+enum PushRevocationReason {
+  /// The app signed out and removed its registration.
+  SIGNED_OUT
+  /// The same session registered a newer identifier (refresh).
+  REPLACED
+  /// Another account registered this identifier on the same phone.
+  REASSIGNED
+  /// FCM answered UNREGISTERED / INVALID_ARGUMENT.
+  PROVIDER_REJECTED
+  /// Housekeeping: its session ended (logout, revocation, expiry).
+  SESSION_ENDED
+}
+
+/// One phone that may receive push notifications for one signed-in session.
+/// The identifier is a bearer address: it is stored encrypted, looked up by
+/// a keyed hash, never returned by the API and never logged in full.
+/// Delivery also requires the bound refresh session to be active, so every
+/// session revocation (logout, password change, suspension) stops pushes.
+model PushInstallation {
+  id                   String                 @id @default(uuid(7)) @db.Uuid
+  userId               String                 @db.Uuid
+  sessionId            String                 @db.Uuid
+  identifierKind       PushIdentifierKind
+  /// HMAC-SHA256 of the identifier: uniqueness across accounts and lookup.
+  identifierHash       String                 @unique @db.Char(64)
+  /// AES-256-GCM, bound to identifierHash. Only the dispatcher decrypts it.
+  identifierCiphertext String                 @db.VarChar(1024)
+  platform             PushPlatform
+  /// App version that registered (bounded string, for support only).
+  appVersion           String?                @db.VarChar(32)
+  status               PushInstallationStatus @default(ACTIVE)
+  revokedAt            DateTime?
+  revokedReason        PushRevocationReason?
+  /// Last registration or confirmation by the app.
+  lastSeenAt           DateTime               @default(now())
+  /// Last time FCM accepted a message for it.
+  lastDeliveredAt      DateTime?
+  createdAt            DateTime               @default(now())
+  updatedAt            DateTime               @updatedAt
+
+  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session RefreshSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([sessionId, status])
+  @@index([status, updatedAt])
+  @@map("push_installations")
 }
