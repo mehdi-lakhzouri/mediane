@@ -240,6 +240,18 @@ export class EnvironmentVariables {
   @IsBoolean()
   SAFETY_WORKER_ENABLED = true;
 
+  /**
+   * Demonstration switch, off by default. When true, a REPLAY detection (from
+   * the AI dashboard replaying recorded data) opens an incident, escalates and
+   * sends real SMS/e-mail, exactly like a live SENSOR detection. Kept off in
+   * normal operation so replayed or spoofed data can never raise a real alert;
+   * turn it on only for a controlled demonstration with consenting recipients,
+   * then turn it off. The detection is still stored as REPLAY.
+   */
+  @Transform(toBool)
+  @IsBoolean()
+  SAFETY_DEMO_REPLAY_ACTIONABLE = false;
+
   @Transform(toInt)
   @IsInt()
   @Min(500)

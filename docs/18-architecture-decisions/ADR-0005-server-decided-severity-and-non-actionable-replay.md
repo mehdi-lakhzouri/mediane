@@ -23,6 +23,16 @@ Detections come from research models replaying public recordings. A sender must 
 
 The server maps each event type to a fixed severity. AI detections carry their input kind: `REPLAY` and `DELAYED` detections are recorded in the driver's history only; a `SENSOR` detection is actionable only within 60 s and from the currently paired unit with an approved model hash. The former `SHADOW` mode was removed.
 
+## Update (2026-12-08): demonstration switch
+
+Live medical crises cannot be staged for a jury, so a demonstration switch
+`SAFETY_DEMO_REPLAY_ACTIONABLE` (off by default) lets a `REPLAY` detection open
+an incident, escalate and send real SMS/e-mail, like a `SENSOR` detection. The
+detection is still stored as `REPLAY`, and an opened incident's audit entry
+carries `demoReplay: true`, so the history stays truthful. It is meant only for
+a controlled demonstration with consenting recipients and must be turned off
+afterwards; in normal operation replayed or spoofed data still raises no alert.
+
 ## Consequences
 
 - Demonstrations exercise the full chain without real alerts.
