@@ -48,6 +48,16 @@ export const REQUEST_SECURITY_EVENTS = {
   'privacy.medical_data_exported': { category: 'privacy', severity: 'medium' },
   /** Retention job: expired medical data removed, with the number of rows. */
   'privacy.medical_data_purged': { category: 'privacy', severity: 'info' },
+  /**
+   * An account registered more new push addresses in a day than a phone
+   * ever needs (identifier cycling, scripted abuse). Refused.
+   */
+  'push.registration_limited': { category: 'push', severity: 'medium' },
+  /**
+   * A push reference (notification id) opened by an account that does not
+   * own it: a forwarded or guessed id. Answered 404.
+   */
+  'push.reference_denied': { category: 'push', severity: 'low' },
 } as const satisfies Record<
   string,
   { category: string; severity: SecuritySeverity }

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1007470561465",
+    "project_id": "mediane-mobile",
+    "storage_bucket": "mediane-mobile.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1007470561465:android:c11c1c6f2f09d460893368",
+        "android_client_info": {
+          "package_name": "com.cabinguard.mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC-iOrKJCnkF6sa2-47o42qnwGmS5UryyA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

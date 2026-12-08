@@ -8,6 +8,7 @@ import {
   type NotificationRecord,
 } from '../domain/notification';
 import {
+  type CreatedNotification,
   type NotificationFilter,
   NotificationRepository,
 } from '../domain/notification.repository';
@@ -38,13 +39,23 @@ export class PrismaNotificationRepository extends NotificationRepository {
     super();
   }
 
-  async createMany(
+  createMany(
     entries: readonly (ComposedNotification & { userId: string })[],
-  ): Promise<number> {
-    const { count } = await this.db.client.userNotification.createMany({
+  ): Promise<CreatedNotification[]> {
+    return this.db.client.userNotification.createManyAndReturn({
       data: [...entries],
+      select: { id: true, userId: true, category: true, critical: true },
     });
-    return count;
+  }
+
+  findOwned(
+    userId: string,
+    notificationId: string,
+  ): Promise<NotificationRecord | null> {
+    return this.db.client.userNotification.findFirst({
+      where: { id: notificationId, userId },
+      select: NOTIFICATION_SELECT,
+    });
   }
 
   async list(

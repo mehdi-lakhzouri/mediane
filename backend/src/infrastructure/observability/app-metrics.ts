@@ -69,6 +69,14 @@ export class AppMetrics {
   readonly emergencyAlertDelay: Histogram<'kind'>;
   readonly emergencyDispatch: Counter<'kind' | 'outcome'>;
 
+  // Push notifications (FCM). `accepted` = taken by FCM, not displayed.
+  readonly pushEnabled: Gauge;
+  readonly pushAttempts: Counter<'priority'>;
+  readonly pushResults: Counter<'outcome' | 'priority'>;
+  readonly pushProviderErrors: Counter<'code'>;
+  readonly pushProviderDuration: Histogram<'outcome'>;
+  readonly pushDispatchDropped: Counter<'reason'>;
+
   constructor(registry: Registry = new Registry()) {
     this.registry = registry;
     collectDefaultMetrics({ register: registry });
@@ -197,6 +205,43 @@ export class AppMetrics {
       name: 'mediane_emergency_dispatch_total',
       help: 'Outbox dispatches; a failed one is retried after its lease expires.',
       labelNames: ['kind', 'outcome'],
+      registers,
+    });
+
+    this.pushEnabled = new Gauge({
+      name: 'mediane_push_enabled',
+      help: '1 when push notifications (FCM) are switched on.',
+      registers,
+    });
+    this.pushAttempts = new Counter({
+      name: 'mediane_push_attempts_total',
+      help: 'Push send attempts, one per installation and try (retries included).',
+      labelNames: ['priority'],
+      registers,
+    });
+    this.pushResults = new Counter({
+      name: 'mediane_push_results_total',
+      help: 'Final result per installation: accepted by FCM (not proof of display), invalid_identifier, transient (retries exhausted), failed.',
+      labelNames: ['outcome', 'priority'],
+      registers,
+    });
+    this.pushProviderErrors = new Counter({
+      name: 'mediane_push_provider_errors_total',
+      help: 'FCM error codes per installation and try (messaging/... codes only).',
+      labelNames: ['code'],
+      registers,
+    });
+    this.pushProviderDuration = new Histogram({
+      name: 'mediane_push_provider_request_duration_seconds',
+      help: 'Time FCM took to answer one batch request.',
+      labelNames: ['outcome'],
+      buckets: LATENCY_BUCKETS,
+      registers,
+    });
+    this.pushDispatchDropped = new Counter({
+      name: 'mediane_push_dispatch_dropped_total',
+      help: 'Push work dropped before reaching FCM (queue full, unreadable identifier, lookup failure).',
+      labelNames: ['reason'],
       registers,
     });
   }

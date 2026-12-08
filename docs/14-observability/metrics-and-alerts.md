@@ -46,6 +46,7 @@ on the internal network), never on the API port.
 | `mediane_emergency_alert_delay_seconds` | kind | Escalation or resolution to last delivery attempt |
 | `mediane_emergency_dispatch_total` | kind, outcome | Escalation service |
 | `mediane_emergency_outbox_pending`, `mediane_emergency_outbox_oldest_pending_seconds` | kind | Database at scrape time |
+| `mediane_push_enabled`, `mediane_push_attempts_total`, `mediane_push_results_total`, `mediane_push_provider_errors_total`, `mediane_push_provider_request_duration_seconds`, `mediane_push_dispatch_dropped_total`, `mediane_push_installations` | priority, outcome (accepted = FCM acceptance, not display), code, reason, status | Push dispatcher and database ([Firebase integration](../FIREBASE_INTEGRATION.md#observability)) |
 | `mediane_security_log_enabled`, `mediane_security_events_written_total`, `mediane_security_events_dropped_total` | reason (dropped) | Security event log |
 
 `channel` separates the clients: `web` (console, cookies), `mobile` (Flutter app, Bearer tokens),

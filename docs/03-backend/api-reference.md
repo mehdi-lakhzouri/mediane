@@ -2,7 +2,7 @@
 
 # API reference
 
-Verified against commit `741523d`. 115 routes, all under the global prefix `/api/v1`.
+Verified against commit `46c6cc3`. 118 routes, all under the global prefix `/api/v1`.
 The response envelope, error format and validation rules are described in
 [validation-and-error-handling.md](validation-and-error-handling.md); authentication and
 authorization in [authentication-and-authorization.md](authentication-and-authorization.md).
@@ -42,6 +42,7 @@ Source: `backend/src/modules/security/presentation/rate-limit.policies.ts`. In-m
 | `DEVICE_CAR` | 120 | 60 s | — |
 | `DEVICE_AUTH_FAILURES` | 20 | 300 s | 900 s |
 | `SAFETY_ACTION` | 30 | 60 s | — |
+| `PUSH_REGISTRATION` | 30 | 3600 s | — |
 
 `DEVICE_UNIT`, `DEVICE_CAR` and `DEVICE_AUTH_FAILURES` are applied inside `DeviceAuthGuard` (per device and per address), not with `@RateLimit`.
 
@@ -175,10 +176,13 @@ Source: `backend/src/modules/security/presentation/rate-limit.policies.ts`. In-m
 | POST | `/api/v1/admin/announcements` | Web session cookie | ADMIN |  | cookie clients | default |  | [`announce`](../../backend/src/modules/notifications/presentation/admin-announcements.controller.ts) |
 | GET | `/api/v1/notifications` | Web cookie or mobile bearer | any role |  | n/a | default |  | [`list`](../../backend/src/modules/notifications/presentation/notifications.controller.ts) |
 | GET | `/api/v1/notifications/unread-count` | Web cookie or mobile bearer | any role |  | n/a | default |  | [`unreadCount`](../../backend/src/modules/notifications/presentation/notifications.controller.ts) |
+| GET | `/api/v1/notifications/:notificationId` | Web cookie or mobile bearer | any role |  | n/a | default |  | [`get`](../../backend/src/modules/notifications/presentation/notifications.controller.ts) |
 | POST | `/api/v1/notifications/read-all` | Web cookie or mobile bearer | any role |  | cookie clients | default |  | [`markAllRead`](../../backend/src/modules/notifications/presentation/notifications.controller.ts) |
 | POST | `/api/v1/notifications/:notificationId/read` | Web cookie or mobile bearer | any role |  | cookie clients | default |  | [`markRead`](../../backend/src/modules/notifications/presentation/notifications.controller.ts) |
 | GET | `/api/v1/notification-preferences` | Web cookie or mobile bearer | any role |  | n/a | default |  | [`preferences`](../../backend/src/modules/notifications/presentation/notifications.controller.ts) |
 | PUT | `/api/v1/notification-preferences` | Web cookie or mobile bearer | any role |  | cookie clients | default |  | [`updatePreferences`](../../backend/src/modules/notifications/presentation/notifications.controller.ts) |
+| PUT | `/api/v1/push/installations/current` | Mobile bearer token | DRIVER |  | cookie clients | PUSH_REGISTRATION |  | [`register`](../../backend/src/modules/notifications/presentation/push-installations.controller.ts) |
+| DELETE | `/api/v1/push/installations/current` | Mobile bearer token | DRIVER |  | cookie clients | PUSH_REGISTRATION |  | [`unregister`](../../backend/src/modules/notifications/presentation/push-installations.controller.ts) |
 
 ## Module `profiles`
 

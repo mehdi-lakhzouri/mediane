@@ -76,8 +76,8 @@ describe('Wazuh artifacts (deploy/wazuh)', () => {
 
   it('only contain sample lines valid against the published schema', () => {
     const schema = jsonSchema() as Schema;
-    const { iam, iot, http, privacy } = samples();
-    for (const record of [...iam, ...iot, ...http, ...privacy]) {
+    const { iam, iot, http, privacy, push } = samples();
+    for (const record of [...iam, ...iot, ...http, ...privacy, ...push]) {
       expect(validate(record, schema)).toEqual([]);
     }
   });

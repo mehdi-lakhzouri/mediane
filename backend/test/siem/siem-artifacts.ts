@@ -77,6 +77,10 @@ const EDGE_DESCRIPTIONS: Record<keyof typeof REQUEST_SECURITY_EVENTS, string> =
       'Bulk export of medical data. Reserved: no export endpoint exists yet.',
     'privacy.medical_data_purged':
       'Retention job removed expired medical data (data.count rows).',
+    'push.registration_limited':
+      'Push registration refused: the account registered too many new push addresses in 24 hours.',
+    'push.reference_denied':
+      'A push reference (notification id) opened by an account that does not own it (404).',
   };
 
 interface CatalogAction {
@@ -743,7 +747,78 @@ export function samples(): Record<string, SecurityEventRecord[] | object[]> {
     },
   ];
 
-  return { iam, iot, http, privacy, negative };
+  // Push notifications: built after the other sets so their lines keep
+  // their timestamps and request ids.
+  const pushRoute = `${API}/push/installations/current`;
+  const push = [
+    fromAudit(
+      {
+        action: AuditAction.PUSH_INSTALLATION_REGISTERED,
+        actor: { type: 'USER', userId: ID.driver },
+        target: { type: 'SESSION', id: ID.session },
+        metadata: {
+          channel: 'mobile',
+          outcome: 'created',
+          kind: 'REGISTRATION_TOKEN',
+          platform: 'ANDROID',
+          replaced: 0,
+        },
+      },
+      IP.driver,
+    ),
+    fromAudit(
+      {
+        action: AuditAction.PUSH_INSTALLATION_REASSIGNED,
+        actor: { type: 'USER', userId: ID.driver2 },
+        target: { type: 'USER', id: ID.driver },
+        metadata: { channel: 'mobile', reason: 'account_switch' },
+      },
+      IP.driver,
+    ),
+    fromAudit(
+      {
+        action: AuditAction.PUSH_INSTALLATION_REVOKED,
+        actor: { type: 'USER', userId: ID.driver2 },
+        target: { type: 'SESSION', id: ID.session },
+        metadata: { channel: 'mobile', reason: 'signed_out', revoked: 1 },
+      },
+      IP.driver,
+    ),
+    toSecurityEventRecord(
+      {
+        action: 'push.registration_limited',
+        ...REQUEST_SECURITY_EVENTS['push.registration_limited'],
+        outcome: 'failure',
+        reason: 'too_many_identifiers',
+        requestId: nextRequestId(),
+        sourceIp: IP.attacker,
+        actor: { type: 'USER', id: ID.driver },
+        target: { type: 'SESSION', id: ID.session },
+        channel: 'mobile',
+      },
+      nextTime(),
+    ),
+    ...[1, 2, 3, 4, 5].map(() =>
+      fromRequest(
+        fakeRequest({
+          method: 'GET',
+          route: `${API}/notifications/:notificationId`,
+          ip: IP.attacker,
+          user: ID.driver,
+          params: { notificationId: ID.foreign },
+        }),
+        'push.reference_denied',
+        { status: 404, reason: 'NOTIFICATION_NOT_FOUND' },
+      ),
+    ),
+    fromRequest(
+      fakeRequest({ method: 'PUT', route: pushRoute, ip: IP.attacker }),
+      'http.rate_limited',
+      { status: 429, reason: 'RATE_LIMITED' },
+    ),
+  ];
+
+  return { iam, iot, http, privacy, negative, push };
 }
 
 /**
@@ -1185,6 +1260,7 @@ export function generatedArtifacts(): Record<string, string> {
     'samples/http.jsonl': toJsonl(s.http),
     'samples/privacy.jsonl': toJsonl(s.privacy),
     'samples/negative.jsonl': toJsonl(s.negative),
+    'samples/push.jsonl': toJsonl(s.push),
     'samples/caddy.jsonl': toJsonl(caddySamples()),
     'MATRIX.md': matrixMarkdown(),
     'matrix.csv': matrixCsv(),

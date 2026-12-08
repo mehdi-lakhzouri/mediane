@@ -8,6 +8,8 @@
 #   OBSERVABILITY_ENABLED=true  the monitoring stack (compose.observability.yaml)
 #   SIEM_ENABLED=true           security and access logs on the host for Wazuh
 #                               (compose.siem.yaml; sudo deploy/siem/prepare-host.sh first)
+#   PUSH_FCM_ENABLED=true       Firebase push, credential mounted read-only
+#                               from /etc/mediane/firebase/fcm-sender.json (compose.push.yaml)
 set -Eeuo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
@@ -49,6 +51,13 @@ if [ "$(env_value SIEM_ENABLED)" = "true" ]; then
   for path in /var/log/mediane/api /var/log/mediane/caddy /var/log/mediane/.siem-prepared; do
     [ -e "$path" ] || { echo "$path is missing: run sudo deploy/siem/prepare-host.sh." >&2; exit 2; }
   done
+fi
+
+if [ "$(env_value PUSH_FCM_ENABLED)" = "true" ]; then
+  [ -n "$(env_value FIREBASE_PROJECT_ID)" ] || { echo "PUSH_FCM_ENABLED=true needs FIREBASE_PROJECT_ID." >&2; exit 2; }
+  [ -f /etc/mediane/firebase/fcm-sender.json ] || {
+    echo "/etc/mediane/firebase/fcm-sender.json is missing (docs/FIREBASE_INTEGRATION.md)." >&2; exit 2; }
+  COMPOSE+=(-f "$ROOT/compose.push.yaml")
 fi
 
 # Next.js runs on Vercel: Prometheus probes it, and the public API URL, from outside.

@@ -4,6 +4,8 @@ import 'package:driver_health_app/app/app.dart';
 import 'package:driver_health_app/core/config/app_config.dart';
 import 'package:driver_health_app/core/network/client_identity.dart';
 import 'package:driver_health_app/core/network/retry_policy.dart';
+import 'package:driver_health_app/features/notifications/push/push_bootstrap.dart';
+import 'package:driver_health_app/features/notifications/push/push_providers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +17,7 @@ Future<void> bootstrap() async {
   final config = AppConfig.fromEnvironment();
   _configureLogging(config);
   final userAgent = await buildUserAgent();
+  final push = await initializePush();
 
   FlutterError.onError = (details) {
     FlutterError.presentError(details);
@@ -32,6 +35,7 @@ Future<void> bootstrap() async {
       overrides: [
         appConfigProvider.overrideWithValue(config),
         userAgentProvider.overrideWithValue(userAgent),
+        pushSetupProvider.overrideWithValue(push),
       ],
       child: const CabinGuardApp(),
     ),

@@ -9,7 +9,9 @@ import {
   Post,
   Put,
   Query,
+  Req,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ApiResult } from '../../../common/http/response/api-response';
 import {
@@ -20,10 +22,13 @@ import {
   ApiMobileAuth,
   ApiSessionAuth,
 } from '../../../common/http/swagger/api-security.decorators';
+import { requestSecurityEvent } from '../../../infrastructure/security-events/request-security-event';
+import { SecurityLogger } from '../../../infrastructure/security-events/security-logger';
 import type { AuthenticatedUser } from '../../auth/domain/authenticated-user';
 import { CurrentUser } from '../../auth/presentation/decorators/auth.decorators';
 import { NotificationsService } from '../application/notifications.service';
 import type { NotificationRecord } from '../domain/notification';
+import { NotificationNotFoundError } from '../domain/notification.errors';
 import {
   ListNotificationsQueryDto,
   MarkAllReadResponse,
@@ -45,7 +50,10 @@ const toResponse = ({
 @ApiErrorResponses(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN)
 @Controller()
 export class NotificationsController {
-  constructor(private readonly notifications: NotificationsService) {}
+  constructor(
+    private readonly notifications: NotificationsService,
+    private readonly securityLogger: SecurityLogger,
+  ) {}
 
   @Get('notifications')
   @ApiOperation({ summary: 'My notifications, newest first' })
@@ -73,6 +81,38 @@ export class NotificationsController {
     @CurrentUser() me: AuthenticatedUser,
   ): Promise<UnreadCountResponse> {
     return { unread: await this.notifications.unreadCount(me.userId) };
+  }
+
+  /**
+   * Opens a push reference. A push carries only this opaque id; the content
+   * comes from here, for the signed-in owner only. Declared after
+   * /unread-count so that path is never read as an id.
+   */
+  @Get('notifications/:notificationId')
+  @ApiOperation({ summary: 'One of my notifications (push reference)' })
+  @ApiEnvelopeResponse(NotificationResponse)
+  @ApiErrorResponses(HttpStatus.NOT_FOUND)
+  async get(
+    @Param('notificationId', new ParseUUIDPipe()) notificationId: string,
+    @CurrentUser() me: AuthenticatedUser,
+    @Req() req: Request,
+  ): Promise<NotificationResponse> {
+    try {
+      return toResponse(
+        await this.notifications.get(me.userId, notificationId),
+      );
+    } catch (error) {
+      if (error instanceof NotificationNotFoundError) {
+        // Someone else's (or no) notification: same 404, seen by the SIEM.
+        this.securityLogger.emit(
+          requestSecurityEvent(req, 'push.reference_denied', {
+            status: HttpStatus.NOT_FOUND,
+            reason: error.code,
+          }),
+        );
+      }
+      throw error;
+    }
   }
 
   @Post('notifications/read-all')

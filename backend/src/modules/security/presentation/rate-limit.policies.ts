@@ -44,6 +44,12 @@ export const RateLimitPolicies = {
   DEVICE_AUTH_FAILURES: { limit: 20, ttlSeconds: 300, blockSeconds: 900 },
   /** Driver-side safety actions (acknowledge, SOS). Never blocks for long. */
   SAFETY_ACTION: { limit: 30, ttlSeconds: 60 },
+  /**
+   * Push registration (per IP and route). A phone registers at sign-in, at
+   * each start and on the rare FCM refresh: 30 an hour leaves room for a
+   * household on one network.
+   */
+  PUSH_REGISTRATION: { limit: 30, ttlSeconds: 3600 },
 } as const satisfies Record<string, RateLimitPolicy>;
 
 export const RateLimit = (

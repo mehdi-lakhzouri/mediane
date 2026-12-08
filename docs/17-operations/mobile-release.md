@@ -53,6 +53,8 @@ screen when it is older. `latestVersion` is parsed but not used by the app (no o
 ## Not in place
 
 - No store distribution and no automatic update: users download the new APK from the page.
-- No push notifications (Firebase declined on 2026-12-03); the app polls, and out-of-app alerts use SMS
-  and e-mail.
+- Push notifications (FCM, since 1.3.0) are supplementary: SMS and e-mail stay the out-of-app channels
+  for emergencies ([Firebase integration](../FIREBASE_INTEGRATION.md)). The Firebase client
+  configuration (`android/app/google-services.json`, `lib/firebase_options.dart`) holds identifiers,
+  not secrets; add every new signing key's SHA-1/SHA-256 to the Firebase Android app.
 - No iOS distribution build is documented.

@@ -107,3 +107,47 @@ describe('validateEnv in production', () => {
     ).toThrow(/TEXTBEE_DEVICE_ID needs TEXTBEE_API_KEY/);
   });
 });
+
+describe('validateEnv push notifications', () => {
+  it('keeps push off by default', () => {
+    expect(validateEnv(production()).PUSH_FCM_ENABLED).toBe(false);
+  });
+
+  it('needs a Firebase project when enabled', () => {
+    expect(() =>
+      validateEnv({ ...production(), PUSH_FCM_ENABLED: 'true' }),
+    ).toThrow(/needs FIREBASE_PROJECT_ID/);
+  });
+
+  it('needs a mounted credential in production', () => {
+    const enabled = {
+      ...production(),
+      PUSH_FCM_ENABLED: 'true',
+      FIREBASE_PROJECT_ID: 'example-project',
+    };
+    expect(() => validateEnv(enabled)).toThrow(
+      /needs GOOGLE_APPLICATION_CREDENTIALS/,
+    );
+    expect(() =>
+      validateEnv({
+        ...enabled,
+        GOOGLE_APPLICATION_CREDENTIALS: '/run/secrets/fcm-sender.json',
+      }),
+    ).not.toThrow();
+    expect(() =>
+      validateEnv({
+        ...enabled,
+        GOOGLE_APPLICATION_CREDENTIALS: 'relative/key.json',
+      }),
+    ).toThrow(/absolute path/);
+  });
+
+  it('refuses a push key that is not 32 bytes', () => {
+    expect(() =>
+      validateEnv({
+        ...production(),
+        PUSH_IDENTIFIER_ENCRYPTION_KEY: Buffer.alloc(16).toString('base64'),
+      }),
+    ).toThrow(/PUSH_IDENTIFIER_ENCRYPTION_KEY/);
+  });
+});

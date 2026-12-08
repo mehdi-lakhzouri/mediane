@@ -2,7 +2,7 @@
 
 # Entity-relationship diagram
 
-Verified against commit `741523d`. Columns are listed in [data-dictionary.md](data-dictionary.md).
+Verified against commit `46c6cc3`. Columns are listed in [data-dictionary.md](data-dictionary.md).
 Only keys are drawn here. `AuditLog` stands alone on purpose: it has no foreign key.
 
 ```mermaid
@@ -114,6 +114,12 @@ erDiagram
   NotificationPreference {
     string userId PK,FK
   }
+  PushInstallation {
+    string id PK
+    string userId FK
+    string sessionId FK
+    string identifierHash UK
+  }
   User |o--o{ User : "createdBy"
   User ||--o| UserProfile : "user"
   UserProfile ||--o{ EmergencyContact : "profile"
@@ -142,4 +148,6 @@ erDiagram
   Incident ||--o{ IncidentNotification : "incident"
   User ||--o{ UserNotification : "user"
   User ||--o{ NotificationPreference : "user"
+  User ||--o{ PushInstallation : "user"
+  RefreshSession ||--o{ PushInstallation : "session"
 ```

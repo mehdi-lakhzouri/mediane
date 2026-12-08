@@ -68,17 +68,18 @@ values.
 ## Catalog
 
 The generated catalog [`deploy/wazuh/CATALOG.md`](../../deploy/wazuh/CATALOG.md) lists every value
-the code can emit (Repository, 741523d): **74 actions** in 10 categories and **99 reasons**.
+the code can emit (Repository, 741523d): **79 actions** in 11 categories and **105 reasons** (2026-12-08, push notifications added).
 
 | Category | Actions | Category | Actions |
 | --- | --- | --- | --- |
-| `security` | 16 | `safety` | 9 |
+| `security` | 19 | `safety` | 9 |
 | `family` | 13 | `device` | 7 |
 | `account` | 11 | `access` | 6 |
 | `privacy` | 5 | `iot` | 3 |
 | `rate_limit` | 3 | `system` | 1 |
+| `push` | 2 | | |
 
-Application severities: `info` 30, `low` 21, `medium` 20, `high` 3 (`iot.replay_detected`,
+Application severities: `info` 32, `low` 22, `medium` 22, `high` 3 (`iot.replay_detected`,
 `security.refresh_token_reuse_detected`, `system.admin_bootstrapped`). `critical` is defined but no
 action uses it today.
 
@@ -88,7 +89,8 @@ Three sources produce events:
    `stale_timestamp`, `unknown_device`, `secret_unreadable`, `invalid_signature`),
    `iot.replay_detected`, `iot.insecure_transport`, `iot.address_locked_out`, `iot.quota_exceeded`
    (written by `DeviceAuthGuard`); `http.rate_limited`, `http.access_denied`, `http.csrf_rejected`
-   (written by `AllExceptionsFilter` for 429 and 403).
+   (written by `AllExceptionsFilter` for 429 and 403); `push.registration_limited` and
+   `push.reference_denied` (push notifications, [Firebase integration](../FIREBASE_INTEGRATION.md)).
 2. **Audit events**: every `AuditAction` is mirrored as `<category>.<action>`, for example
    `security.login_failed`, `security.refresh_token_reuse_detected`,
    `security.mfa_verification_failed`, `device.device_secret_rotated`, `safety.sos_triggered`. The

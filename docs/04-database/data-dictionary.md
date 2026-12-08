@@ -2,7 +2,7 @@
 
 # Data dictionary
 
-Verified against commit `741523d`. PostgreSQL through Prisma 7. 24 models, 25 enums.
+Verified against commit `46c6cc3`. PostgreSQL through Prisma 7. 25 models, 29 enums.
 Column documentation comes from the `///` comments of the schema. The **Sensitivity** column is
 the classification of [data-classification.md](../11-privacy-and-compliance/data-classification.md).
 Constraints that Prisma cannot express are listed under [SQL-only invariants](#sql-only-invariants).
@@ -37,6 +37,7 @@ that a hard delete never rewrites the audit trail.
 - [IncidentNotification](#incidentnotification) (`incident_notifications`)
 - [UserNotification](#usernotification) (`user_notifications`)
 - [NotificationPreference](#notificationpreference) (`notification_preferences`)
+- [PushInstallation](#pushinstallation) (`push_installations`)
 - [Enums](#enums)
 - [SQL-only invariants](#sql-only-invariants)
 
@@ -585,6 +586,35 @@ Table `notification_preferences`. Mute switches per category. Security has none:
 | --- | --- | --- | --- |
 | `user` (`userId`) | User | many-to-one | Cascade |
 
+## PushInstallation
+
+Table `push_installations`. One phone that may receive push notifications for one signed-in session. The identifier is a bearer address: it is stored encrypted, looked up by a keyed hash, never returned by the API and never logged in full. Delivery also requires the bound refresh session to be active, so every session revocation (logout, password change, suspension) stops pushes.
+
+| Column | Type | Null | Default | Constraints | Sensitivity | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| `id` | String (Uuid) | no | `uuid(7)` | PK | Internal |  |
+| `userId` | String (Uuid) | no |  |  | Internal |  |
+| `sessionId` | String (Uuid) | no |  |  | Internal |  |
+| `identifierKind` | enum [PushIdentifierKind](#enum-pushidentifierkind) | no |  |  | Internal |  |
+| `identifierHash` | String (Char(64)) | no |  | unique | Internal | HMAC-SHA256 of the identifier: uniqueness across accounts and lookup. |
+| `identifierCiphertext` | String (VarChar(1024)) | no |  |  | Internal | AES-256-GCM, bound to identifierHash. Only the dispatcher decrypts it. |
+| `platform` | enum [PushPlatform](#enum-pushplatform) | no |  |  | Internal |  |
+| `appVersion` | String (VarChar(32)) | yes |  |  | Internal | App version that registered (bounded string, for support only). |
+| `status` | enum [PushInstallationStatus](#enum-pushinstallationstatus) | no | `ACTIVE` |  | Internal |  |
+| `revokedAt` | DateTime | yes |  |  | Internal |  |
+| `revokedReason` | enum [PushRevocationReason](#enum-pushrevocationreason) | yes |  |  | Internal |  |
+| `lastSeenAt` | DateTime | no | `now()` |  | Internal | Last registration or confirmation by the app. |
+| `lastDeliveredAt` | DateTime | yes |  |  | Internal | Last time FCM accepted a message for it. |
+| `createdAt` | DateTime | no | `now()` |  | Internal |  |
+| `updatedAt` | DateTime | no | `updated at` |  | Internal |  |
+
+Keys and indexes: `@@index([userId, status])`, `@@index([sessionId, status])`, `@@index([status, updatedAt])`.
+
+| Relation | References | Cardinality | On delete |
+| --- | --- | --- | --- |
+| `user` (`userId`) | User | many-to-one | Cascade |
+| `session` (`sessionId`) | RefreshSession | many-to-one | Cascade |
+
 ## Enums
 
 ### Enum Role
@@ -692,6 +722,24 @@ Which client a session belongs to. Bound at login and checked on every request: 
 ### Enum NotificationCategory
 
 `SAFETY`, `FAMILY`, `SECURITY`, `ACCOUNT`
+
+### Enum PushIdentifierKind
+
+How Firebase Cloud Messaging addresses an app installation. Registration tokens are deprecated by Firebase in favour of installation ids (FIDs); both are accepted so the app can move to FIDs without a migration.
+
+`REGISTRATION_TOKEN`, `INSTALLATION_ID`
+
+### Enum PushPlatform
+
+`ANDROID`
+
+### Enum PushInstallationStatus
+
+`ACTIVE`, `REVOKED`, `INVALID`
+
+### Enum PushRevocationReason
+
+`SIGNED_OUT`, `REPLACED`, `REASSIGNED`, `PROVIDER_REJECTED`, `SESSION_ENDED`
 
 ## SQL-only invariants
 
