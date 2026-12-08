@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import type { AiDetection } from '../domain/ai-detection';
 import type { ClientContext } from '../../../common/application/client-context';
@@ -63,6 +63,8 @@ export interface IngestionResult {
  */
 @Injectable()
 export class EventIngestionService {
+  private readonly logger = new Logger(EventIngestionService.name);
+
   constructor(
     private readonly events: MedicalEventRepository,
     private readonly incidents: IncidentRepository,
@@ -154,8 +156,21 @@ export class EventIngestionService {
     let escalatedNow = false;
     let opened = false;
 
+    // A replay is normally recorded in the history only. In demonstration mode
+    // it is treated as actionable, so the AI dashboard can drive the full
+    // chain in front of a jury; the stored record keeps processingMode REPLAY.
+    const demoReplay =
+      this.config.demoReplayActionable &&
+      reported.detection?.processingMode === 'REPLAY';
+    if (demoReplay) {
+      this.logger.warn(
+        `Demo mode: replay detection treated as actionable (type=${reported.type}, user=${reported.userId}). Real alerts may be sent.`,
+      );
+    }
     const actionable =
-      !reported.detection || reported.detection.processingMode === 'ACTIVE';
+      !reported.detection ||
+      reported.detection.processingMode === 'ACTIVE' ||
+      demoReplay;
     if (!actionable) incident = null;
     if (active && actionable) {
       const updated = await this.applyToActive(
@@ -229,11 +244,15 @@ export class EventIngestionService {
         { reason: 'SOS' },
       );
     }
+    const demoReplay =
+      this.config.demoReplayActionable &&
+      reported.detection?.processingMode === 'REPLAY';
     await this.audit.record({
       action: sos ? 'SOS_TRIGGERED' : 'INCIDENT_OPENED',
       ...actorOf(reported),
       target: { type: 'INCIDENT', id: incident.id },
       client,
+      ...(demoReplay ? { metadata: { demoReplay: true } } : {}),
     });
     return incident;
   }

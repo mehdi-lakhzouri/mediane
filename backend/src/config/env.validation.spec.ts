@@ -151,3 +151,16 @@ describe('validateEnv push notifications', () => {
     ).toThrow(/PUSH_IDENTIFIER_ENCRYPTION_KEY/);
   });
 });
+
+describe('validateEnv safety demo replay', () => {
+  it('keeps replay demo mode off by default', () => {
+    expect(validateEnv(production()).SAFETY_DEMO_REPLAY_ACTIONABLE).toBe(false);
+  });
+
+  it('accepts the demo switch when set', () => {
+    expect(
+      validateEnv({ ...production(), SAFETY_DEMO_REPLAY_ACTIONABLE: 'true' })
+        .SAFETY_DEMO_REPLAY_ACTIONABLE,
+    ).toBe(true);
+  });
+});

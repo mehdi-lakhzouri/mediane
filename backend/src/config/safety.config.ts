@@ -25,6 +25,8 @@ export const safetyConfig = registerAs('safety', () => {
     signatureWindowSeconds: env.DEVICE_SIGNATURE_WINDOW_SECONDS,
     criticalResponseSeconds: env.SAFETY_CRITICAL_RESPONSE_SECONDS,
     urgentResponseSeconds: env.SAFETY_URGENT_RESPONSE_SECONDS,
+    // Demonstration only: lets a replayed detection raise a real alert.
+    demoReplayActionable: env.SAFETY_DEMO_REPLAY_ACTIONABLE,
     // Tests drive escalation explicitly instead of on a timer.
     workerEnabled: env.SAFETY_WORKER_ENABLED && env.NODE_ENV !== NodeEnv.Test,
     workerIntervalMs: env.SAFETY_WORKER_INTERVAL_MS,

@@ -5,6 +5,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/bootstrap/configure-app';
+import { safetyConfig } from '../src/config';
 import { PrismaService } from '../src/infrastructure/prisma/prisma.service';
 import type { FamilyIncidentMail } from '../src/modules/mail/application/mail-sender';
 import { MailSender } from '../src/modules/mail/application/mail-sender';
@@ -1073,6 +1074,44 @@ describe('Safety (e2e)', () => {
         ).processingMode,
       ).toBe('DELAYED');
       expect(await activeOf('ai')).toBeNull();
+    });
+
+    it('demo mode makes a replay actionable, while still recording it as REPLAY', async () => {
+      const cfg = app.get<{ demoReplayActionable: boolean }>(safetyConfig.KEY);
+      cfg.demoReplayActionable = true;
+      try {
+        const replay = payload();
+        const receipt = dataOf<Receipt>(
+          await send({
+            ...replay,
+            ai: { ...replay.ai, inputKind: 'REPLAY' },
+          }).expect(200),
+        );
+        // The replay opened a real incident this time.
+        expect(receipt.incidentId).toBeTruthy();
+        const active = (await activeOf('ai'))!;
+        expect(['AWAITING_RESPONSE', 'ESCALATED']).toContain(
+          active.incident.status,
+        );
+        // The stored detection is still truthful: it was a replay.
+        expect(
+          dataOf<{ processingMode: string }>(
+            await as('ai', 'get', `/safety/events/${receipt.eventId}`).expect(
+              200,
+            ),
+          ).processingMode,
+        ).toBe('REPLAY');
+        // Clean up so later tests see no active incident.
+        await as(
+          'ai',
+          'post',
+          `/safety/incidents/${active.incident.id}/acknowledge`,
+        ).expect(200);
+        await escalation.runOnce(later(120));
+        expect(await activeOf('ai')).toBeNull();
+      } finally {
+        cfg.demoReplayActionable = false;
+      }
     });
 
     it('opens one active incident and preserves independent concurrent detector alarms', async () => {
