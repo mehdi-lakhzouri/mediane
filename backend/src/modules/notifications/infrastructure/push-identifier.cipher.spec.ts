@@ -43,6 +43,17 @@ describe('PushIdentifierCipher', () => {
     ).toThrow();
   });
 
+  it('refuses a truncated authentication tag', () => {
+    const hash = cipher.hash(identifier);
+    const [v, iv, tag, body] = cipher.encrypt(identifier, hash).split('.');
+    const short = Buffer.from(tag, 'base64url')
+      .subarray(0, 4)
+      .toString('base64url');
+    expect(() => cipher.decrypt([v, iv, short, body].join('.'), hash)).toThrow(
+      /tag/,
+    );
+  });
+
   it('exposes only a short fingerprint for logs', () => {
     expect(identifierFingerprint(cipher.hash(identifier))).toHaveLength(12);
   });

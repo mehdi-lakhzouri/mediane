@@ -6,6 +6,8 @@ import { SecureTokenService } from '../../security/infrastructure/secure-token.s
 const VERSION = 'v1';
 const ALGORITHM = 'aes-256-gcm';
 const IV_BYTES = 12;
+/** Full 128-bit GCM tag, pinned on both sides: a truncated tag never verifies. */
+const TAG_BYTES = 16;
 
 /**
  * Protects FCM addresses at rest. Anyone holding one can push to that
@@ -31,6 +33,7 @@ export class PushIdentifierCipher {
       ALGORITHM,
       this.config.identifierEncryptionKey,
       iv,
+      { authTagLength: TAG_BYTES },
     );
     cipher.setAAD(Buffer.from(hash));
     const ciphertext = Buffer.concat([
@@ -51,13 +54,18 @@ export class PushIdentifierCipher {
     if (version !== VERSION || !iv || !tag || !ciphertext) {
       throw new Error('Unsupported push identifier format');
     }
+    const authTag = Buffer.from(tag, 'base64url');
+    if (authTag.length !== TAG_BYTES) {
+      throw new Error('Invalid push identifier tag');
+    }
     const decipher = createDecipheriv(
       ALGORITHM,
       this.config.identifierEncryptionKey,
       Buffer.from(iv, 'base64url'),
+      { authTagLength: TAG_BYTES },
     );
     decipher.setAAD(Buffer.from(hash));
-    decipher.setAuthTag(Buffer.from(tag, 'base64url'));
+    decipher.setAuthTag(authTag);
     return Buffer.concat([
       decipher.update(Buffer.from(ciphertext, 'base64url')),
       decipher.final(),
